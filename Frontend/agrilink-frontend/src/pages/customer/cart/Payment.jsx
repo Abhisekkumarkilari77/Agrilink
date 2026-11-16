@@ -11,11 +11,6 @@ const Payment = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Form states
-  const [cardNo, setCardNo] = useState('');
-  const [cvv, setCvv] = useState('');
-  const [upi, setUpi] = useState('');
-
   useEffect(() => {
     const data = sessionStorage.getItem('agrilink_checkout_details');
     if (!data) {
@@ -28,106 +23,43 @@ const Payment = () => {
   const handlePay = async (e) => {
     e.preventDefault();
     setError('');
-
-    if (details?.paymentMethod === 'CARD' && (cardNo.length < 16 || cvv.length < 3)) {
-      setError('Please input valid Card details.');
-      return;
-    }
-
-    if (details?.paymentMethod === 'UPI' && !upi.includes('@')) {
-      setError('Please input a valid UPI ID (e.g. user@okaxis).');
-      return;
-    }
-
     setLoading(true);
-    try {
-      const user = JSON.parse(localStorage.getItem('agrilink_user') || '{}');
 
+    try {
       // 1. Create Order
       const order = await orderService.createOrder({
         items: details.items,
         address: details.address,
         slot: details.slot,
-        paymentMethod: details.paymentMethod,
+        paymentMethod: 'COD',
         total: details.total
       });
 
-      // 2. Initiate Payment Transaction (Backend returns Razorpay Order ID as transactionId)
-      const payment = await paymentService.initiatePayment({
-        orderId: order.id,
-        amount: details.total,
-        method: details.paymentMethod,
-        transactionId: ''
-      });
-
-      // 3. Mark payment status or launch Razorpay modal
-      if (details.paymentMethod !== 'COD') {
-        const loadScript = () => {
-          return new Promise((resolve) => {
-            if (window.Razorpay) {
-              resolve(true);
-              return;
-            }
-            const script = document.createElement('script');
-            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-            script.onload = () => resolve(true);
-            script.onerror = () => resolve(false);
-            document.body.appendChild(script);
-          });
-        };
-
-        const sdkLoaded = await loadScript();
-        if (!sdkLoaded) {
-          throw new Error('Could not load payment checkout SDK.');
-        }
-
-        const options = {
-          key: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_dummy_key_id',
-          amount: Math.round(details.total * 100),
-          currency: 'INR',
-          name: 'AgriLink',
-          description: 'Payment for fresh farm products',
-          order_id: payment.transactionId,
-          handler: async (response) => {
-            setLoading(true);
-            try {
-              await paymentService.updatePaymentStatus(payment.id, 'SUCCESS');
-              clearCart();
-              sessionStorage.removeItem('agrilink_checkout_details');
-              sessionStorage.setItem('agrilink_last_order', JSON.stringify(order));
-              navigate('/customer/order-success');
-            } catch (err) {
-              alert('Payment succeeded but verification failed. Contact support.');
-            } finally {
-              setLoading(false);
-            }
-          },
-          prefill: {
-            name: user.name || '',
-            email: user.email || '',
-            contact: user.mobile || ''
-          },
-          theme: {
-            color: '#f59e0b',
-          },
-          modal: {
-            ondismiss: function() {
-              setLoading(false);
-            }
-          }
-        };
-
-        const rzp = new window.Razorpay(options);
-        rzp.open();
-      } else {
-        clearCart();
-        sessionStorage.removeItem('agrilink_checkout_details');
-        sessionStorage.setItem('agrilink_last_order', JSON.stringify(order));
-        navigate('/customer/order-success');
+      // 2. Initiate Payment record for COD (safely recorded)
+      try {
+        await paymentService.initiatePayment({
+          orderId: order?.id || `ord-${Date.now()}`,
+          amount: details.total,
+          method: 'COD',
+          transactionId: `COD-${order?.id || Date.now()}`
+        });
+      } catch (payErr) {
+        console.warn('Payment record log skipped for COD:', payErr);
       }
+
+      // 3. Clear cart & redirect to order success
+      clearCart();
+      sessionStorage.removeItem('agrilink_checkout_details');
+      sessionStorage.setItem('agrilink_last_order', JSON.stringify({
+        ...order,
+        id: order?.id || `ORD-${Date.now()}`,
+        total: details.total,
+        slot: details.slot
+      }));
+      navigate('/customer/order-success');
     } catch (err) {
-      console.error(err);
-      setError(err.message || 'Payment transaction failed. Please check inputs.');
+      console.error('Order creation error:', err);
+      setError(err.response?.data?.message || err.message || 'Payment confirmation failed. Please try again.');
       setLoading(false);
     }
   };
@@ -145,73 +77,15 @@ const Payment = () => {
         {error && <div className="p-3 bg-red-50 text-red-600 text-xs rounded-lg text-center font-semibold">{error}</div>}
 
         <form onSubmit={handlePay} className="space-y-5">
-          {details.paymentMethod === 'UPI' && (
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider">UPI ID</label>
-              <input
-                type="text"
-                placeholder="e.g. username@upi"
-                value={upi}
-                onChange={(e) => setUpi(e.target.value)}
-                required
-                className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary text-sm font-semibold"
-              />
+          <div className="p-5 bg-emerald-50/50 border border-emerald-200/80 rounded-2xl text-center space-y-2">
+            <div className="w-10 h-10 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto mb-1">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
             </div>
-          )}
-
-          {details.paymentMethod === 'CARD' && (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider">Card Number</label>
-                <input
-                  type="text"
-                  maxLength="16"
-                  placeholder="Card Number (16 digits)"
-                  value={cardNo}
-                  onChange={(e) => setCardNo(e.target.value.replace(/[^0-9]/g, ''))}
-                  required
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary text-sm font-semibold tracking-widest"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider">Expiry</label>
-                  <input type="text" placeholder="MM/YY" required className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary text-sm font-semibold text-center" />
-                </div>
-                <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider">CVV</label>
-                  <input
-                    type="password"
-                    maxLength="3"
-                    placeholder="CVV"
-                    value={cvv}
-                    onChange={(e) => setCvv(e.target.value.replace(/[^0-9]/g, ''))}
-                    required
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary text-sm font-semibold text-center"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {details.paymentMethod === 'NETBANKING' && (
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wider">Select Bank</label>
-              <select required className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary text-sm text-gray-600 font-semibold">
-                <option value="SBI">State Bank of India</option>
-                <option value="HDFC">HDFC Bank</option>
-                <option value="ICICI">ICICI Bank</option>
-                <option value="AXIS">Axis Bank</option>
-              </select>
-            </div>
-          )}
-
-          {details.paymentMethod === 'COD' && (
-            <div className="p-4 bg-gray-50 border rounded-2xl text-center space-y-2">
-              <p className="text-sm text-gray-600 font-medium">Cash on Delivery (COD)</p>
-              <p className="text-[10px] text-gray-400">Please keep exact change ready when the order is delivered.</p>
-            </div>
-          )}
+            <p className="text-sm text-gray-800 font-bold">Cash on Delivery (COD)</p>
+            <p className="text-xs text-gray-500">Please keep exact change ready when the order is delivered.</p>
+          </div>
 
           <button
             type="submit"
@@ -221,7 +95,7 @@ const Payment = () => {
             {loading ? (
               <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
             ) : (
-              details.paymentMethod === 'COD' ? 'Confirm Order' : 'Pay & Confirm Order'
+              'Confirm Order'
             )}
           </button>
         </form>

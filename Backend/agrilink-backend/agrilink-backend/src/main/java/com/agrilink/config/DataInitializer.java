@@ -79,6 +79,18 @@ public class DataInitializer implements CommandLineRunner {
                     .build());
         }
 
+        // 4b. Customer
+        if (!userRepository.existsByEmail("customer@agrilink.com")) {
+            userRepository.save(User.builder()
+                    .name("Abhisek Kundu")
+                    .email("customer@agrilink.com")
+                    .mobile("9876543210")
+                    .password(passwordEncoder.encode("password"))
+                    .role(RoleType.CUSTOMER)
+                    .status(AccountStatus.ACTIVE)
+                    .build());
+        }
+
         // 5. Seed 20 Categories
         List<String> categoryNames = Arrays.asList(
                 "Vegetables", "Fruits", "Leafy Vegetables", "Cereals", "Pulses",

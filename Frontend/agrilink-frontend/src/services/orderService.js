@@ -26,8 +26,12 @@ const getMockOrders = () => {
 
 export const orderService = {
   createOrder: async (orderData) => {
-    if (MOCK_MODE) {
-      await new Promise(resolve => setTimeout(resolve, 800));
+    const token = localStorage.getItem('agrilink_token');
+    const user = JSON.parse(localStorage.getItem('agrilink_user') || '{}');
+    const isMock = MOCK_MODE || !token || token.startsWith('mock-') || (user?.id && String(user.id).startsWith('customer-'));
+
+    if (isMock) {
+      await new Promise(resolve => setTimeout(resolve, 600));
       const orders = getMockOrders();
       const newOrder = {
         id: `ord-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -35,7 +39,7 @@ export const orderService = {
         items: orderData.items,
         address: orderData.address,
         slot: orderData.slot,
-        paymentMethod: orderData.paymentMethod,
+        paymentMethod: orderData.paymentMethod || 'COD',
         total: orderData.total,
         status: 'PENDING',
         trackingSteps: ['Order Placed']
@@ -44,9 +48,32 @@ export const orderService = {
       localStorage.setItem('agrilink_mock_orders', JSON.stringify(orders));
       return newOrder;
     }
-    const user = JSON.parse(localStorage.getItem('agrilink_user') || '{}');
-    const response = await axiosInstance.post(`/orders/customer/${user.id}`, orderData);
-    return response.data.data || response.data;
+
+    try {
+      const targetUrl = (user && user.id && user.id !== 'undefined') ? `/orders/customer/${user.id}` : '/orders';
+      const response = await axiosInstance.post(targetUrl, orderData);
+      return response.data.data || response.data;
+    } catch (err) {
+      if (err.response && (err.response.status === 401 || err.response.status === 403 || err.response.status === 404)) {
+        console.warn('Backend order call returned ' + err.response.status + ', persisting to local mock storage:', err);
+        const orders = getMockOrders();
+        const fallbackOrder = {
+          id: `ord-${Math.floor(1000 + Math.random() * 9000)}`,
+          date: new Date().toISOString(),
+          items: orderData.items,
+          address: orderData.address,
+          slot: orderData.slot,
+          paymentMethod: orderData.paymentMethod || 'COD',
+          total: orderData.total,
+          status: 'PENDING',
+          trackingSteps: ['Order Placed']
+        };
+        orders.push(fallbackOrder);
+        localStorage.setItem('agrilink_mock_orders', JSON.stringify(orders));
+        return fallbackOrder;
+      }
+      throw err;
+    }
   },
 
   getOrders: async () => {

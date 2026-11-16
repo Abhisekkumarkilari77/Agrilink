@@ -11,7 +11,7 @@ const Checkout = () => {
   const [loading, setLoading] = useState(true);
   const [selectedAddress, setSelectedAddress] = useState('');
   const [selectedSlot, setSelectedSlot] = useState('Morning');
-  const [paymentMethod, setPaymentMethod] = useState('UPI');
+  const [paymentMethod, setPaymentMethod] = useState('COD');
 
   // Inline Add Address State
   const [showInlineAddr, setShowInlineAddr] = useState(false);
@@ -79,11 +79,13 @@ const Checkout = () => {
     sessionStorage.setItem('agrilink_checkout_details', JSON.stringify({
       address: chosenAddressText,
       slot: selectedSlot,
-      paymentMethod,
+      paymentMethod: 'COD',
       total,
       items: cart.map(item => ({
+        productId: item.product.id || item.product._id,
         name: item.product.name,
         farmerName: item.product.farmerName,
+        farmerId: item.product.farmerId || item.product.farmer?.id,
         quantity: item.quantity,
         price: item.product.price
       }))
@@ -233,29 +235,22 @@ const Checkout = () => {
         {/* 3. Payment Option */}
         <div className="bg-white rounded-3xl p-6 border border-stone-150 shadow-sm space-y-4">
           <h3 className="text-lg font-bold text-stone-800 border-b pb-4">3. Select Payment Option</h3>
-          <div className="grid sm:grid-cols-2 gap-3">
-            {[
-              { id: 'UPI', label: 'UPI (GPay / PhonePe / Paytm)' },
-              { id: 'CARD', label: 'Debit or Credit Card' },
-              { id: 'NETBANKING', label: 'Net Banking' },
-              { id: 'COD', label: 'Cash on Delivery (COD)' }
-            ].map(pay => (
-              <label
-                key={pay.id}
-                className={`p-4 border rounded-2xl flex items-center space-x-3 cursor-pointer transition select-none ${
-                  paymentMethod === pay.id ? 'border-primary bg-primary/5' : 'border-stone-200'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="payment"
-                  checked={paymentMethod === pay.id}
-                  onChange={() => setPaymentMethod(pay.id)}
-                  className="accent-primary"
-                />
-                <span className="text-xs font-semibold text-stone-700">{pay.label}</span>
-              </label>
-            ))}
+          <div>
+            <label
+              className="p-4 border rounded-2xl flex items-center space-x-3 cursor-pointer transition select-none border-primary bg-primary/5"
+            >
+              <input
+                type="radio"
+                name="payment"
+                checked={true}
+                readOnly
+                className="accent-primary"
+              />
+              <div>
+                <span className="text-xs font-bold text-stone-800 block">Cash on Delivery (COD)</span>
+                <span className="text-[11px] text-stone-400">Pay conveniently with cash upon receiving your delivery</span>
+              </div>
+            </label>
           </div>
         </div>
       </div>

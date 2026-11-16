@@ -75,13 +75,14 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const data = await authService.verifyOtp(otp);
-      if (data.user) {
-        // Automatically login the user if register completed and user was returned
-        const mockToken = `mock-jwt-token-for-${data.user.id}-${Date.now()}`;
-        setToken(mockToken);
-        setUser(data.user);
-        localStorage.setItem('agrilink_token', mockToken);
-        localStorage.setItem('agrilink_user', JSON.stringify(data.user));
+      const user = data.user || data.data?.user || (data.role ? data : null);
+      const token = data.token || data.data?.token;
+      if (user) {
+        const activeToken = token || `mock-jwt-token-for-${user.id || 'user'}-${Date.now()}`;
+        setToken(activeToken);
+        setUser(user);
+        localStorage.setItem('agrilink_token', activeToken);
+        localStorage.setItem('agrilink_user', JSON.stringify(user));
       }
       return data;
     } catch (err) {

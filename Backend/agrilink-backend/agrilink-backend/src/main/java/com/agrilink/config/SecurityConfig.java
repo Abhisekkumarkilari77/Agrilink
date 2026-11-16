@@ -56,6 +56,8 @@ public class SecurityConfig {
                 .requestMatchers("/orders/farmer/**").hasRole("FARMER")
                 .requestMatchers("/orders/delivery/**").hasRole("DELIVERY")
                 .requestMatchers("/orders/**").authenticated()
+                // Payment endpoints
+                .requestMatchers("/payments/**").authenticated()
                 // Everything else needs auth
                 .anyRequest().authenticated()
             );
