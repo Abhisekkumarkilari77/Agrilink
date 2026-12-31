@@ -42,7 +42,6 @@ import static org.mockito.Mockito.*;
 /** Runs the real application with mocked repositories, so no MongoDB is needed. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.data.mongodb.auto-index-creation=false",
-        "spring.data.mongodb.uri=mongodb://127.0.0.1:1/agrilink?serverSelectionTimeoutMS=300",
         "spring.mongodb.uri=mongodb://127.0.0.1:1/agrilink?serverSelectionTimeoutMS=300",
         "spring.mail.host=127.0.0.1", "spring.mail.port=1",
         "logging.level.root=ERROR", "logging.level.com.agrilink=ERROR"})
