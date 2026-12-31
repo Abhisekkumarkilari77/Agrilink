@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
 import deliveryService from '../../services/deliveryService';
+import { MOCK_MODE } from '../../api/axiosConfig';
 import { SkeletonDashboard } from '../../components/common/SkeletonCard';
 
 /* ─── Animated Counter Hook ─── */
@@ -384,7 +385,7 @@ const Dashboard = () => {
                             <div className="flex gap-2">
                               <input
                                 type="text"
-                                placeholder="OTP (Mock: 123456)"
+                                placeholder={MOCK_MODE ? 'OTP (Mock: 123456)' : '6-digit OTP'}
                                 maxLength="6"
                                 value={enteredOtps[orderId] || ''}
                                 onChange={(e) => setEnteredOtps({ ...enteredOtps, [orderId]: e.target.value.replace(/[^0-9]/g, '') })}

@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect } from 'react';
 import authService from '../services/authService';
+import { MOCK_MODE } from '../api/axiosConfig';
 
 const AuthContext = createContext();
 
@@ -77,8 +78,9 @@ export const AuthProvider = ({ children }) => {
       const data = await authService.verifyOtp(otp);
       const user = data.user || data.data?.user || (data.role ? data : null);
       const token = data.token || data.data?.token;
-      if (user) {
-        const activeToken = token || `mock-jwt-token-for-${user.id || 'user'}-${Date.now()}`;
+      // Only mock mode (no backend) may invent a token
+      const activeToken = token || (MOCK_MODE && user ? `mock-jwt-token-for-${user.id || 'user'}-${Date.now()}` : null);
+      if (user && activeToken) {
         setToken(activeToken);
         setUser(user);
         localStorage.setItem('agrilink_token', activeToken);

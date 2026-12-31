@@ -1,5 +1,6 @@
 package com.agrilink.service.impl;
 
+import com.agrilink.security.Access;
 import com.agrilink.dto.payment.PaymentRequest;
 import com.agrilink.dto.payment.PaymentResponse;
 import com.agrilink.entity.order.Order;
@@ -35,6 +36,7 @@ public class PaymentServiceImpl implements PaymentService {
     public ApiResponse<PaymentResponse> initiatePayment(PaymentRequest request) {
         Order order = orderRepository.findById(request.getOrderId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        Access.requireOwner(order.getUserId());
 
         String transactionId = request.getTransactionId();
         
@@ -75,11 +77,13 @@ public class PaymentServiceImpl implements PaymentService {
     public ApiResponse<PaymentResponse> getPaymentStatus(String paymentId) {
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found"));
+        Access.requireOwner(payment.getUserId());
         return ApiResponse.success("Payment fetched successfully", toResponse(payment));
     }
 
     @Override
     public ApiResponse<List<PaymentResponse>> getUserPayments(String userId) {
+        Access.requireOwner(userId);
         List<PaymentResponse> payments = paymentRepository.findByUserId(userId).stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());

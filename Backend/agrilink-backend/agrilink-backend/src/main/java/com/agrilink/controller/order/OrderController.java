@@ -1,5 +1,6 @@
 package com.agrilink.controller.order;
 
+import com.agrilink.security.Access;
 import com.agrilink.dto.order.OrderRequest;
 import com.agrilink.dto.order.OrderResponse;
 import com.agrilink.enums.OrderStatus;
@@ -34,6 +35,7 @@ public class OrderController {
     @PostMapping("/customer/{userId}")
     @PreAuthorize("hasRole('CUSTOMER')")
     public ResponseEntity<ApiResponse<OrderResponse>> createOrder(@PathVariable String userId, @Valid @RequestBody OrderRequest request) {
+        Access.requireOwner(userId);
         return ResponseEntity.ok(orderService.createOrder(userId, request));
     }
 
@@ -45,18 +47,21 @@ public class OrderController {
     @GetMapping("/customer/{userId}")
     @PreAuthorize("hasRole('CUSTOMER')")
     public ResponseEntity<ApiResponse<List<OrderResponse>>> getCustomerOrders(@PathVariable String userId) {
+        Access.requireOwner(userId);
         return ResponseEntity.ok(orderService.getCustomerOrders(userId));
     }
 
     @GetMapping("/farmer/{farmerId}")
     @PreAuthorize("hasRole('FARMER')")
     public ResponseEntity<ApiResponse<List<OrderResponse>>> getFarmerOrders(@PathVariable String farmerId) {
+        Access.requireOwner(farmerId);
         return ResponseEntity.ok(orderService.getFarmerOrders(farmerId));
     }
 
     @GetMapping("/delivery/{deliveryPartnerId}")
     @PreAuthorize("hasRole('DELIVERY')")
     public ResponseEntity<ApiResponse<List<OrderResponse>>> getDeliveryPartnerOrders(@PathVariable String deliveryPartnerId) {
+        Access.requireOwner(deliveryPartnerId);
         return ResponseEntity.ok(orderService.getDeliveryPartnerOrders(deliveryPartnerId));
     }
 

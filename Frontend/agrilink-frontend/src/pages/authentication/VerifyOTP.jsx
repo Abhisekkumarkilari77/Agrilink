@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
+import authService from '../../services/authService';
+import { MOCK_MODE } from '../../api/axiosConfig';
 
 const VerifyOTP = () => {
   const { verifyOTP } = useAuth();
@@ -70,11 +72,17 @@ const VerifyOTP = () => {
     }
   };
 
-  const handleResend = () => {
-    setTimer(300);
-    setAttempts(0);
+  const handleResend = async () => {
     setError('');
-    setMessage('A new OTP has been sent successfully.');
+    setMessage('');
+    try {
+      await authService.sendOtp(sessionStorage.getItem('agrilink_otp_target'));
+      setTimer(300);
+      setAttempts(0);
+      setMessage('A new OTP has been sent successfully.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not send a new OTP.');
+    }
   };
 
   return (
@@ -133,9 +141,11 @@ const VerifyOTP = () => {
           </button>
         </form>
 
-        <div className="mt-6 p-2 bg-yellow-50 text-yellow-800 text-[10px] rounded-lg">
-          Mock OTP is <span className="font-bold">123456</span>
-        </div>
+        {MOCK_MODE && (
+          <div className="mt-6 p-2 bg-yellow-50 text-yellow-800 text-[10px] rounded-lg">
+            Mock OTP is <span className="font-bold">123456</span>
+          </div>
+        )}
       </div>
     </div>
   );

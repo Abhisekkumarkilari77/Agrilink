@@ -1,5 +1,6 @@
 package com.agrilink.service.impl;
 
+import com.agrilink.security.Access;
 import com.agrilink.dto.product.ProductRequest;
 import com.agrilink.dto.product.ProductResponse;
 import com.agrilink.entity.auth.User;
@@ -29,6 +30,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public ApiResponse<ProductResponse> createProduct(String farmerId, ProductRequest request) {
+        Access.requireOwner(farmerId);
         User farmer = userRepository.findById(farmerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Farmer not found"));
 
@@ -58,6 +60,7 @@ public class ProductServiceImpl implements ProductService {
     public ApiResponse<ProductResponse> updateProduct(String productId, ProductRequest request) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        Access.requireOwner(product.getFarmerId());
 
         product.setName(request.getName());
         product.setCategory(request.getCategory());
@@ -76,9 +79,9 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public ApiResponse<Void> deleteProduct(String productId) {
-        if (!productRepository.existsById(productId)) {
-            throw new ResourceNotFoundException("Product not found");
-        }
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        Access.requireOwner(product.getFarmerId());
         productRepository.deleteById(productId);
         return ApiResponse.success("Product deleted successfully", null);
     }

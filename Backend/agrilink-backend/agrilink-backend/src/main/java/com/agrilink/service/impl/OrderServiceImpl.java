@@ -1,5 +1,10 @@
 package com.agrilink.service.impl;
 
+import java.util.Set;
+import java.util.EnumSet;
+import com.agrilink.exception.BadRequestException;
+import com.agrilink.enums.RoleType;
+import com.agrilink.security.Access;
 import com.agrilink.dto.order.OrderRequest;
 import com.agrilink.dto.order.OrderResponse;
 import com.agrilink.entity.auth.User;
@@ -31,6 +36,49 @@ public class OrderServiceImpl implements OrderService {
     private final UserRepository userRepository;
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
     private final OrderMapper orderMapper;
+
+    private static final Set<OrderStatus> FARMER_STATUSES =
+            EnumSet.of(OrderStatus.FARMER_ACCEPTED, OrderStatus.PACKED, OrderStatus.CANCELLED);
+    private static final Set<OrderStatus> DELIVERY_STATUSES =
+            EnumSet.of(OrderStatus.IN_TRANSIT, OrderStatus.OUT_FOR_DELIVERY);
+
+    /** An order a farmer has accepted that no delivery partner has taken yet. */
+    private boolean isOpenJob(Order order) {
+        return order.getStatus() == OrderStatus.FARMER_ACCEPTED && order.getDeliveryPartnerId() == null;
+    }
+
+    private void requireCanView(Order order) {
+        String me = Access.currentId();
+        boolean allowed = switch (Access.currentRole()) {
+            case ADMIN, SUPER_ADMIN -> true;
+            case CUSTOMER -> me.equals(order.getUserId());
+            case FARMER -> me.equals(order.getFarmerId());
+            case DELIVERY -> me.equals(order.getDeliveryPartnerId()) || isOpenJob(order);
+        };
+        if (!allowed) {
+            throw Access.denied();
+        }
+    }
+
+    private void requireCanSetStatus(Order order, OrderStatus status) {
+        String me = Access.currentId();
+        boolean assignedToMe = me.equals(order.getDeliveryPartnerId());
+        boolean allowed = switch (Access.currentRole()) {
+            case ADMIN, SUPER_ADMIN -> true;
+            case CUSTOMER -> me.equals(order.getUserId()) && status == OrderStatus.CANCELLED;
+            case FARMER -> me.equals(order.getFarmerId()) && FARMER_STATUSES.contains(status);
+            case DELIVERY -> status == OrderStatus.REJECTED
+                    ? assignedToMe || isOpenJob(order)
+                    : assignedToMe && DELIVERY_STATUSES.contains(status);
+        };
+        if (!allowed) {
+            throw Access.denied();
+        }
+        if (Access.currentRole() == RoleType.DELIVERY && status != OrderStatus.REJECTED
+                && !Boolean.TRUE.equals(order.getOtpVerified())) {
+            throw new BadRequestException("Verify the farmer's pickup OTP first.");
+        }
+    }
 
     @Override
     public ApiResponse<OrderResponse> createOrder(String userId, OrderRequest request) {
@@ -68,6 +116,7 @@ public class OrderServiceImpl implements OrderService {
     public ApiResponse<OrderResponse> getOrderById(String orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        requireCanView(order);
         return ApiResponse.success("Order fetched successfully", orderMapper.toResponse(order));
     }
 
@@ -99,6 +148,7 @@ public class OrderServiceImpl implements OrderService {
     public ApiResponse<OrderResponse> updateOrderStatus(String orderId, OrderStatus status) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        requireCanSetStatus(order, status);
 
         if (status == OrderStatus.REJECTED) {
             // Treatment as delivery partner rejection of assignment

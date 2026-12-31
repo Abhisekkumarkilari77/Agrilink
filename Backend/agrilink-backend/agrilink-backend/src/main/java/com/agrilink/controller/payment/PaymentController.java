@@ -1,5 +1,6 @@
 package com.agrilink.controller.payment;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.agrilink.dto.payment.PaymentRequest;
 import com.agrilink.dto.payment.PaymentResponse;
 import com.agrilink.response.ApiResponse;
@@ -34,6 +35,7 @@ public class PaymentController {
     }
 
     @PutMapping("/{paymentId}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<PaymentResponse>> updatePaymentStatus(@PathVariable String paymentId, @RequestParam String status) {
         return ResponseEntity.ok(paymentService.updatePaymentStatus(paymentId, status));
     }

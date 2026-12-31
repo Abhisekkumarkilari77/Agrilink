@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/email")
-@CrossOrigin("*")
 @RequiredArgsConstructor
 public class EmailController {
 

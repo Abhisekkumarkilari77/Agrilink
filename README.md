@@ -47,6 +47,9 @@ mvn clean compile
 mvn spring-boot:run
 ```
 * The backend will run on `http://localhost:8085/api`.
+* Secrets come from environment variables, set before starting the backend. Never commit them.
+  * `MAIL_USERNAME`, `MAIL_PASSWORD`: a Gmail address and app password, to send OTP emails.
+  * `JWT_SECRET`: a random string of at least 64 characters. Without it a new key is made on each start, so everyone is signed out after a restart.
 * On startup, the database seeder will automatically initialize categories, users, and 50 default products.
 
 #### 3. Frontend Setup & Run
@@ -86,7 +89,7 @@ npm run dev
 
 ### ⚡ **Additional Test Details**
 
-- **Universal Test OTP:** `123456` *(works for all OTP verification prompts)*
+- **OTPs:** each OTP is emailed to the user. Without mail settings, read it from the backend console. There is no universal test OTP.
 - **Frontend App:** [http://localhost:5173/](http://localhost:5173/) (or `http://localhost:5174/`)
 - **Backend API:** [http://localhost:8085/api](http://localhost:8085/api)
 - **Swagger API Documentation:** [http://localhost:8085/api/swagger-ui.html](http://localhost:8085/api/swagger-ui.html)

@@ -1,5 +1,6 @@
 package com.agrilink.service.impl;
 
+import com.agrilink.security.Access;
 import com.agrilink.dto.EmailRequest;
 import com.agrilink.dto.order.OrderResponse;
 import com.agrilink.entity.auth.User;
@@ -28,7 +29,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
-import java.util.Random;
+import java.security.SecureRandom;
 import java.util.stream.Collectors;
 
 @Service
@@ -45,10 +46,25 @@ public class DeliveryServiceImpl implements DeliveryService {
     private final EmailService emailService;
     private final SmsService smsService;
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private void requireAssignedToMe(Order order) {
+        if (!Access.currentId().equals(order.getDeliveryPartnerId())) {
+            throw Access.denied();
+        }
+    }
+
     @Override
     public ApiResponse<OrderResponse> acceptOrder(String deliveryPartnerId, String orderId) {
+        Access.requireOwner(deliveryPartnerId);
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        if (order.getDeliveryPartnerId() != null && !order.getDeliveryPartnerId().equals(deliveryPartnerId)) {
+            throw Access.denied();
+        }
+        if (order.getStatus() != OrderStatus.FARMER_ACCEPTED) {
+            throw new BadRequestException("This order is not available for delivery.");
+        }
 
         Instant now = Instant.now();
         order.setDeliveryPartnerId(deliveryPartnerId);
@@ -88,6 +104,7 @@ public class DeliveryServiceImpl implements DeliveryService {
 
     @Override
     public ApiResponse<List<OrderResponse>> getOrdersForDeliveryPartner(String deliveryPartnerId) {
+        Access.requireOwner(deliveryPartnerId);
         List<OrderResponse> orders = orderRepository.findByDeliveryPartnerId(deliveryPartnerId).stream()
                 .map(orderMapper::toResponse)
                 .collect(Collectors.toList());
@@ -98,9 +115,10 @@ public class DeliveryServiceImpl implements DeliveryService {
     public ApiResponse<OrderResponse> generatePickupOtp(String orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        requireAssignedToMe(order);
 
         // Generate 6-digit OTP
-        String otp = String.format("%06d", new Random().nextInt(900000) + 100000);
+        String otp = String.format("%06d", RANDOM.nextInt(900000) + 100000);
         Instant now = Instant.now();
         Instant expiry = now.plus(10, ChronoUnit.MINUTES);
 
@@ -165,46 +183,42 @@ public class DeliveryServiceImpl implements DeliveryService {
     public ApiResponse<OrderResponse> verifyPickupOtp(String orderId, String otp) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        requireAssignedToMe(order);
 
-        boolean isMockOtp = "123456".equals(otp);
         boolean isValid = false;
 
         DeliveryOTP deliveryOTP = deliveryOTPRepository.findTopByOrderIdOrderByGeneratedAtDesc(orderId)
                 .orElse(null);
 
-        if (isMockOtp) {
+        if (deliveryOTP == null) {
+            throw new BadRequestException("No active OTP found for this order. Click 'Generate Pickup OTP' first.");
+        }
+
+        if (!"ACTIVE".equals(deliveryOTP.getStatus())) {
+            throw new BadRequestException("OTP status is " + deliveryOTP.getStatus());
+        }
+
+        if (deliveryOTP.getExpiresAt().isBefore(Instant.now())) {
+            deliveryOTP.setStatus("EXPIRED");
+            deliveryOTPRepository.save(deliveryOTP);
+            throw new BadRequestException("OTP Expired");
+        }
+
+        deliveryOTP.setAttempts(deliveryOTP.getAttempts() + 1);
+        order.setOtpAttempts(deliveryOTP.getAttempts());
+
+        if (deliveryOTP.getAttempts() > 3) {
+            deliveryOTP.setStatus("EXPIRED");
+            deliveryOTPRepository.save(deliveryOTP);
+            throw new BadRequestException("Maximum OTP attempts exceeded");
+        }
+
+        if (deliveryOTP.getOtp().equals(otp)) {
             isValid = true;
         } else {
-            if (deliveryOTP == null) {
-                throw new BadRequestException("No active OTP found for this order. Click 'Generate Pickup OTP' first.");
-            }
-
-            if (!"ACTIVE".equals(deliveryOTP.getStatus())) {
-                throw new BadRequestException("OTP status is " + deliveryOTP.getStatus());
-            }
-
-            if (deliveryOTP.getExpiresAt().isBefore(Instant.now())) {
-                deliveryOTP.setStatus("EXPIRED");
-                deliveryOTPRepository.save(deliveryOTP);
-                throw new BadRequestException("OTP Expired");
-            }
-
-            deliveryOTP.setAttempts(deliveryOTP.getAttempts() + 1);
-            order.setOtpAttempts(deliveryOTP.getAttempts());
-
-            if (deliveryOTP.getAttempts() > 3) {
-                deliveryOTP.setStatus("EXPIRED");
-                deliveryOTPRepository.save(deliveryOTP);
-                throw new BadRequestException("Maximum OTP attempts exceeded");
-            }
-
-            if (deliveryOTP.getOtp().equals(otp)) {
-                isValid = true;
-            } else {
-                deliveryOTPRepository.save(deliveryOTP);
-                orderRepository.save(order);
-                throw new BadRequestException("Invalid OTP");
-            }
+            deliveryOTPRepository.save(deliveryOTP);
+            orderRepository.save(order);
+            throw new BadRequestException("Invalid OTP");
         }
 
         if (isValid) {
@@ -252,6 +266,10 @@ public class DeliveryServiceImpl implements DeliveryService {
     public ApiResponse<OrderResponse> confirmPaymentAndCompleteDelivery(String orderId, String paymentMethod) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        requireAssignedToMe(order);
+        if (!Boolean.TRUE.equals(order.getOtpVerified())) {
+            throw new BadRequestException("Verify the farmer's pickup OTP first.");
+        }
 
         Instant now = Instant.now();
         order.setStatus(OrderStatus.DELIVERED);

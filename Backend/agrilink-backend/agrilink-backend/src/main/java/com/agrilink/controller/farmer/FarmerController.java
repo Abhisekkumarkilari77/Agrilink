@@ -1,5 +1,6 @@
 package com.agrilink.controller.farmer;
 
+import com.agrilink.security.Access;
 import com.agrilink.dto.order.OrderResponse;
 import com.agrilink.entity.delivery.DeliveryAssignment;
 import com.agrilink.entity.order.Order;
@@ -34,6 +35,7 @@ public class FarmerController {
     public ResponseEntity<ApiResponse<OrderResponse>> acceptOrder(@PathVariable String orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        Access.requireOwner(order.getFarmerId());
 
         // Check for online delivery partners
         List<DeliveryPartner> onlinePartners = deliveryPartnerRepository.findByIsOnlineTrue();

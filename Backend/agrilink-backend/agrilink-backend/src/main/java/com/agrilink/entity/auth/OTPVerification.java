@@ -26,6 +26,9 @@ public class OTPVerification {
     @Builder.Default
     private boolean verified = false;
 
+    /** Wrong guesses so far. */
+    private int attempts;
+
     @CreatedDate
     private Instant createdAt;
 }

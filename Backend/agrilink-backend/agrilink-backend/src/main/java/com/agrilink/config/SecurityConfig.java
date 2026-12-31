@@ -1,5 +1,6 @@
 package com.agrilink.config;
 
+import org.springframework.http.HttpStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,15 +32,18 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
             .csrf(csrf -> csrf.disable())
-            .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
+            .exceptionHandling(exception -> exception
+                .authenticationEntryPoint(unauthorizedHandler)
+                .accessDeniedHandler((request, response, ex) -> response.setStatus(HttpStatus.FORBIDDEN.value())))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints
                 .requestMatchers("/auth/**").permitAll()
-                .requestMatchers("/email/**").permitAll()
+                .requestMatchers("/email/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                 .requestMatchers("/products/**").permitAll()
                 .requestMatchers("/products/search/**").permitAll()
-                .requestMatchers("/customer/**").permitAll()
+                .requestMatchers("/customer/farmers/**").permitAll()
+                .requestMatchers("/customer/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/products/**").permitAll()
                 // Swagger
                 .requestMatchers("/swagger-ui/**", "/api-docs/**", "/swagger-ui.html").permitAll()

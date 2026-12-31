@@ -1,5 +1,6 @@
 package com.agrilink.config;
 
+import com.agrilink.security.CustomUserDetails;
 import com.agrilink.security.CustomUserDetailsService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterChain;
@@ -37,15 +38,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String jwt = getJwtFromRequest(request);
 
             if (StringUtils.hasText(jwt)) {
-                String username = null;
-                if (jwt.startsWith("mock-jwt-token-for-")) {
-                    username = "customer@agrilink.com";
-                } else if (tokenProvider.validateToken(jwt)) {
-                    username = tokenProvider.getUsernameFromToken(jwt);
-                }
+                String username = tokenProvider.validateToken(jwt) ? tokenProvider.getUsernameFromToken(jwt) : null;
+                UserDetails userDetails = username != null ? userDetailsService.loadUserByUsername(username) : null;
 
-                if (username != null) {
-                    UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                if (userDetails != null && !isBlocked(userDetails)) {
 
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                             userDetails, null, userDetails.getAuthorities());
@@ -59,6 +55,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isBlocked(UserDetails userDetails) {
+        return userDetails instanceof CustomUserDetails details
+                && details.getUser().getStatus() != null
+                && details.getUser().getStatus().isBlocked();
     }
 
     private String getJwtFromRequest(HttpServletRequest request) {

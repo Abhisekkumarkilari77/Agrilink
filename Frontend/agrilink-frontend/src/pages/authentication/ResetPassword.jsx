@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
+import { MOCK_MODE } from '../../api/axiosConfig';
 
 const ResetPassword = () => {
   const { completePasswordReset } = useAuth();
@@ -104,9 +105,11 @@ const ResetPassword = () => {
           <Link to="/login" className="text-primary hover:underline font-semibold">Back to Login</Link>
         </div>
 
-        <div className="mt-4 p-2 bg-yellow-50 text-yellow-800 text-[10px] text-center rounded-lg">
-          Mock OTP is <span className="font-bold">123456</span>
-        </div>
+        {MOCK_MODE && (
+          <div className="mt-4 p-2 bg-yellow-50 text-yellow-800 text-[10px] text-center rounded-lg">
+            Mock OTP is <span className="font-bold">123456</span>
+          </div>
+        )}
       </div>
     </div>
   );

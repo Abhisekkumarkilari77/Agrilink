@@ -5,11 +5,11 @@ import { API_ENDPOINTS } from '../api/endpoints';
 const getMockUsers = () => {
   let usersStr = localStorage.getItem('agrilink_mock_users');
   const defaultUsers = [
-    { id: 'admin-0', email: 'admin@agrilink.com', mobile: '9000000001', password: 'admin123', passwords: ['admin123', 'password123', 'password'], role: 'ADMIN', name: 'AgriLink Admin', status: 'ACTIVE' },
-    { id: 'superadmin-1', email: 'superadmin@agrilink.com', mobile: '9000000000', password: 'superadmin123', passwords: ['superadmin123', 'password'], role: 'SUPER_ADMIN', name: 'System Super Admin', status: 'ACTIVE' },
-    { id: 'farmer-1', email: 'farmer@agrilink.com', mobile: '9876543211', password: 'farmer123', passwords: ['farmer123', 'password'], role: 'FARMER', name: 'Rajesh Kumar', status: 'APPROVED', farmName: 'Rajesh Fresh Greens' },
-    { id: 'delivery-1', email: 'delivery@agrilink.com', mobile: '9876543213', password: 'delivery123', passwords: ['delivery123', 'password'], role: 'DELIVERY', name: 'Ravi Kumar', status: 'APPROVED', vehicleNumber: 'KA-01-EF-4567' },
-    { id: 'customer-1', email: 'customer@agrilink.com', mobile: '9876543210', password: 'password', passwords: ['password', 'customer123'], role: 'CUSTOMER', name: 'Abhisek Kundu', status: 'ACTIVE' },
+    { id: 'admin-0', email: 'admin@agrilink.com', mobile: '9000000001', password: 'admin123', role: 'ADMIN', name: 'AgriLink Admin', status: 'ACTIVE' },
+    { id: 'superadmin-1', email: 'superadmin@agrilink.com', mobile: '9000000000', password: 'superadmin123', role: 'SUPER_ADMIN', name: 'System Super Admin', status: 'ACTIVE' },
+    { id: 'farmer-1', email: 'farmer@agrilink.com', mobile: '9876543211', password: 'farmer123', role: 'FARMER', name: 'Rajesh Kumar', status: 'APPROVED', farmName: 'Rajesh Fresh Greens' },
+    { id: 'delivery-1', email: 'delivery@agrilink.com', mobile: '9876543213', password: 'delivery123', role: 'DELIVERY', name: 'Ravi Kumar', status: 'APPROVED', vehicleNumber: 'KA-01-EF-4567' },
+    { id: 'customer-1', email: 'customer@agrilink.com', mobile: '9876543210', password: 'password', role: 'CUSTOMER', name: 'Abhisek Kundu', status: 'ACTIVE' },
     
     { id: '3', email: 'pendingfarmer@agrilink.com', mobile: '9876543212', password: 'password', role: 'FARMER', name: 'Amit Singh', status: 'PENDING', farmName: 'Amit Organic Farms' },
     { id: '5', email: 'pendingdelivery@agrilink.com', mobile: '9876543214', password: 'password', role: 'DELIVERY', name: 'Sohan Das', status: 'PENDING', vehicleNumber: 'KA-01-EF-9999' },
@@ -42,27 +42,21 @@ export const authService = {
     const inputUsername = (credentials.username || credentials.email || '').trim();
     const inputPassword = (credentials.password || '').trim();
 
-    // First try real backend API if not explicitly in MOCK_MODE
+    // A failed or rejected server login must reach the user; never fall back to demo accounts
     if (!MOCK_MODE) {
-      try {
-        const response = await axiosInstance.post(API_ENDPOINTS.LOGIN, {
-          username: inputUsername,
-          password: inputPassword
-        });
-        if (response && response.data) {
-          return response.data.data || response.data;
-        }
-      } catch (err) {
-        console.warn("Backend login request failed or returned error, evaluating fallback mock user...", err);
-      }
+      const response = await axiosInstance.post(API_ENDPOINTS.LOGIN, {
+        username: inputUsername,
+        password: inputPassword
+      });
+      return response.data.data || response.data;
     }
 
-    // Fallback Mock Mode Verification
+    // Mock Mode Verification (no backend)
     await new Promise(resolve => setTimeout(resolve, 400));
     const users = getMockUsers();
     const user = users.find(u => {
       const matchIdentifier = u.email === inputUsername || u.mobile === inputUsername;
-      const matchPassword = u.password === inputPassword || (u.passwords && u.passwords.includes(inputPassword)) || inputPassword === 'password';
+      const matchPassword = u.password === inputPassword;
       return matchIdentifier && matchPassword;
     });
 
@@ -101,7 +95,7 @@ export const authService = {
       role: 'CUSTOMER',
       status: 'ACTIVE'
     };
-    sessionStorage.setItem('agrilink_pending_reg', JSON.stringify(pendingUser));
+    if (MOCK_MODE) sessionStorage.setItem('agrilink_pending_reg', JSON.stringify(pendingUser));
 
     if (MOCK_MODE) {
       await new Promise(resolve => setTimeout(resolve, 500));
@@ -111,16 +105,8 @@ export const authService = {
       return { message: 'OTP Sent successfully' };
     }
 
-    try {
-      const response = await axiosInstance.post(API_ENDPOINTS.REGISTER_CUSTOMER, payload);
-      return response.data.data || response.data;
-    } catch (err) {
-      console.warn("Backend customer registration error, storing pending mock user:", err);
-      let users = getMockUsers();
-      users = users.filter(u => u.email !== payload.email && u.mobile !== payload.mobile);
-      localStorage.setItem('agrilink_mock_users', JSON.stringify([...users, pendingUser]));
-      throw err;
-    }
+    const response = await axiosInstance.post(API_ENDPOINTS.REGISTER_CUSTOMER, payload);
+    return response.data.data || response.data;
   },
 
   registerFarmer: async (data) => {
@@ -142,7 +128,7 @@ export const authService = {
       role: 'FARMER',
       status: 'PENDING'
     };
-    sessionStorage.setItem('agrilink_pending_reg', JSON.stringify(pendingUser));
+    if (MOCK_MODE) sessionStorage.setItem('agrilink_pending_reg', JSON.stringify(pendingUser));
 
     if (MOCK_MODE) {
       await new Promise(resolve => setTimeout(resolve, 500));
@@ -152,16 +138,8 @@ export const authService = {
       return { message: 'OTP Sent successfully' };
     }
 
-    try {
-      const response = await axiosInstance.post(API_ENDPOINTS.REGISTER_FARMER, payload);
-      return response.data.data || response.data;
-    } catch (err) {
-      console.warn("Backend farmer registration error, storing pending mock user:", err);
-      let users = getMockUsers();
-      users = users.filter(u => u.email !== payload.email && u.mobile !== payload.mobile);
-      localStorage.setItem('agrilink_mock_users', JSON.stringify([...users, pendingUser]));
-      throw err;
-    }
+    const response = await axiosInstance.post(API_ENDPOINTS.REGISTER_FARMER, payload);
+    return response.data.data || response.data;
   },
 
   registerDelivery: async (data) => {
@@ -182,7 +160,7 @@ export const authService = {
       role: 'DELIVERY',
       status: 'PENDING'
     };
-    sessionStorage.setItem('agrilink_pending_reg', JSON.stringify(pendingUser));
+    if (MOCK_MODE) sessionStorage.setItem('agrilink_pending_reg', JSON.stringify(pendingUser));
 
     if (MOCK_MODE) {
       await new Promise(resolve => setTimeout(resolve, 500));
@@ -192,16 +170,8 @@ export const authService = {
       return { message: 'OTP Sent successfully' };
     }
 
-    try {
-      const response = await axiosInstance.post(API_ENDPOINTS.REGISTER_DELIVERY, payload);
-      return response.data.data || response.data;
-    } catch (err) {
-      console.warn("Backend delivery registration error, storing pending mock user:", err);
-      let users = getMockUsers();
-      users = users.filter(u => u.email !== payload.email && u.mobile !== payload.mobile);
-      localStorage.setItem('agrilink_mock_users', JSON.stringify([...users, pendingUser]));
-      throw err;
-    }
+    const response = await axiosInstance.post(API_ENDPOINTS.REGISTER_DELIVERY, payload);
+    return response.data.data || response.data;
   },
 
   sendOtp: async (emailOrMobile) => {
@@ -229,26 +199,8 @@ export const authService = {
       }
       throw { response: { data: { message: 'Invalid OTP. Enter 123456 to pass mock verification.' } } };
     }
-    try {
-      const response = await axiosInstance.post(API_ENDPOINTS.VERIFY_OTP, { otp, target });
-      return response.data.data || response.data;
-    } catch (error) {
-      // Fallback verification for mock OTP '123456' on connection or server error
-      if (otp === '123456') {
-        console.warn("Backend verification error/offline. Falling back to mock verification.");
-        const pendingUser = sessionStorage.getItem('agrilink_pending_reg');
-        if (pendingUser) {
-          const parsed = JSON.parse(pendingUser);
-          sessionStorage.removeItem('agrilink_pending_reg');
-          return { message: 'Verification successful', user: parsed };
-        }
-        return { 
-          message: 'Verification successful', 
-          user: { email: target, role: 'CUSTOMER', status: 'ACTIVE' } 
-        };
-      }
-      throw error;
-    }
+    const response = await axiosInstance.post(API_ENDPOINTS.VERIFY_OTP, { otp, target });
+    return response.data.data || response.data;
   },
 
   forgotPassword: async (email) => {

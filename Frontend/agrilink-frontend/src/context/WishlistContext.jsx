@@ -12,6 +12,10 @@ export const WishlistProvider = ({ children }) => {
   const loadWishlist = async () => {
     try {
       setLoading(true);
+      if (!localStorage.getItem('agrilink_token')) {
+        setWishlist(JSON.parse(localStorage.getItem('agrilink_wishlist') || '[]'));
+        return;
+      }
       const userObj = JSON.parse(localStorage.getItem('agrilink_user') || '{}');
       const userId = userObj.id || user?.id || '';
 
@@ -46,6 +50,8 @@ export const WishlistProvider = ({ children }) => {
     setWishlist(updated);
     localStorage.setItem('agrilink_wishlist', JSON.stringify(updated));
 
+    if (!localStorage.getItem('agrilink_token')) return;
+
     try {
       const userObj = JSON.parse(localStorage.getItem('agrilink_user') || '{}');
       const userId = userObj.id || user?.id || '';
@@ -59,6 +65,8 @@ export const WishlistProvider = ({ children }) => {
     const updated = wishlist.filter(item => item.id !== productId);
     setWishlist(updated);
     localStorage.setItem('agrilink_wishlist', JSON.stringify(updated));
+
+    if (!localStorage.getItem('agrilink_token')) return;
 
     try {
       const userObj = JSON.parse(localStorage.getItem('agrilink_user') || '{}');

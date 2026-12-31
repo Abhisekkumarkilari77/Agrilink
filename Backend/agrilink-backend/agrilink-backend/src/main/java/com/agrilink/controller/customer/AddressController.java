@@ -1,13 +1,11 @@
 package com.agrilink.controller.customer;
 
+import com.agrilink.security.Access;
 import com.agrilink.entity.customer.Address;
 import com.agrilink.repository.AddressRepository;
 import com.agrilink.response.ApiResponse;
-import com.agrilink.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,33 +17,24 @@ public class AddressController {
 
     private final AddressRepository addressRepository;
 
-    private String getUserId(String requestedUserId) {
-        if (requestedUserId != null && !requestedUserId.isEmpty()) {
-            return requestedUserId;
-        }
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof CustomUserDetails userDetails) {
-            return userDetails.getId();
-        }
-        return "guest";
-    }
-
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Address>>> getAddresses(@RequestParam(required = false) String userId) {
-        String uid = getUserId(userId);
+    public ResponseEntity<ApiResponse<List<Address>>> getAddresses() {
+        String uid = Access.currentId();
         List<Address> addresses = addressRepository.findByUserId(uid);
         return ResponseEntity.ok(ApiResponse.success("Addresses retrieved successfully", addresses));
     }
 
     @GetMapping("/{userId}")
     public ResponseEntity<ApiResponse<List<Address>>> getAddressesByUser(@PathVariable String userId) {
+        Access.requireOwner(userId);
         List<Address> addresses = addressRepository.findByUserId(userId);
         return ResponseEntity.ok(ApiResponse.success("Addresses retrieved successfully", addresses));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<Address>> createAddress(@RequestBody Address address, @RequestParam(required = false) String userId) {
-        String uid = getUserId(userId);
+    public ResponseEntity<ApiResponse<Address>> createAddress(@RequestBody Address address) {
+        String uid = Access.currentId();
+        address.setId(null); // a client-chosen id would overwrite that record
         address.setUserId(uid);
         List<Address> existing = addressRepository.findByUserId(uid);
         if (existing.isEmpty()) {
@@ -58,6 +47,7 @@ public class AddressController {
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<Address>> updateAddress(@PathVariable String id, @RequestBody Address address) {
         Address existing = addressRepository.findById(id).orElseThrow(() -> new RuntimeException("Address not found"));
+        Access.requireOwner(existing.getUserId());
         existing.setName(address.getName());
         existing.setHouseNo(address.getHouseNo());
         existing.setStreet(address.getStreet());
@@ -72,13 +62,16 @@ public class AddressController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<String>> deleteAddress(@PathVariable String id) {
-        addressRepository.deleteById(id);
+        addressRepository.findById(id).ifPresent(existing -> {
+            Access.requireOwner(existing.getUserId());
+            addressRepository.deleteById(id);
+        });
         return ResponseEntity.ok(ApiResponse.success("Address deleted successfully", id));
     }
 
     @PutMapping("/{id}/default")
-    public ResponseEntity<ApiResponse<Address>> setDefaultAddress(@PathVariable String id, @RequestParam(required = false) String userId) {
-        String uid = getUserId(userId);
+    public ResponseEntity<ApiResponse<Address>> setDefaultAddress(@PathVariable String id) {
+        String uid = Access.currentId();
         List<Address> addresses = addressRepository.findByUserId(uid);
         Address target = null;
         for (Address addr : addresses) {

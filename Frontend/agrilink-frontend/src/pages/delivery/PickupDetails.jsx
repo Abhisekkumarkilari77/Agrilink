@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import deliveryService from '../../services/deliveryService';
+import { MOCK_MODE } from '../../api/axiosConfig';
 
 const PickupDetails = () => {
   const { id } = useParams();
@@ -150,9 +151,11 @@ const PickupDetails = () => {
           </form>
         )}
 
-        <div className="text-center text-[10px] text-gray-400 bg-yellow-55 bg-yellow-50 rounded-lg p-2">
-          Mock Farmer OTP is <span className="font-bold">123456</span>
-        </div>
+        {MOCK_MODE && (
+          <div className="text-center text-[10px] text-gray-400 bg-yellow-55 bg-yellow-50 rounded-lg p-2">
+            Mock Farmer OTP is <span className="font-bold">123456</span>
+          </div>
+        )}
       </div>
     </div>
   );

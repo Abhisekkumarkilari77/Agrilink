@@ -1,5 +1,6 @@
 package com.agrilink.service.impl;
 
+import com.agrilink.security.Access;
 import com.agrilink.entity.auth.User;
 import com.agrilink.enums.AccountStatus;
 import com.agrilink.enums.RoleType;
@@ -34,10 +35,19 @@ public class AdminServiceImpl implements AdminService {
         return ApiResponse.success("Pending delivery partners fetched successfully", pendingDelivery);
     }
 
+    /** Admin accounts can only be approved or rejected by a super admin. */
+    private void requireMayChange(User target) {
+        boolean targetIsAdmin = target.getRole() == RoleType.ADMIN || target.getRole() == RoleType.SUPER_ADMIN;
+        if (targetIsAdmin && Access.currentRole() != RoleType.SUPER_ADMIN) {
+            throw Access.denied();
+        }
+    }
+
     @Override
     public ApiResponse<User> approveUser(String userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        requireMayChange(user);
 
         user.setStatus(AccountStatus.ACTIVE);
         user = userRepository.save(user);
@@ -49,6 +59,7 @@ public class AdminServiceImpl implements AdminService {
     public ApiResponse<User> rejectUser(String userId, String reason) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        requireMayChange(user);
 
         user.setStatus(AccountStatus.REJECTED);
         // Optionally store the reason in a new 'rejectionReason' field if we add it to the User entity later

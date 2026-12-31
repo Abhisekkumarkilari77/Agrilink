@@ -29,11 +29,14 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
-import java.util.Random;
+import java.security.SecureRandom;
 
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
+
+    private static final int MAX_OTP_ATTEMPTS = 5;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
@@ -77,9 +80,7 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findByEmail(request.getUsername())
                 .orElseGet(() -> userRepository.findByMobile(request.getUsername()).orElseThrow());
 
-        if (user.getStatus() == AccountStatus.SUSPENDED) {
-            throw new BadRequestException("Account is suspended.");
-        }
+        rejectIfBlocked(user);
 
         return ApiResponse.success("Login successful", new JwtAuthenticationResponse(jwt, userMapper.toDto(user)));
     }
@@ -151,7 +152,7 @@ public class AuthServiceImpl implements AuthService {
             if (existing.getStatus() == AccountStatus.ACTIVE) {
                 throw new BadRequestException("Email already registered. Please login.");
             } else if (existing.getStatus() == AccountStatus.PENDING) {
-                userRepository.delete(existing);
+                replaceUnverified(existing);
             }
         }
 
@@ -161,14 +162,22 @@ public class AuthServiceImpl implements AuthService {
             if (existing.getStatus() == AccountStatus.ACTIVE) {
                 throw new BadRequestException("Mobile number already registered. Please login.");
             } else if (existing.getStatus() == AccountStatus.PENDING) {
-                userRepository.delete(existing);
+                replaceUnverified(existing);
             }
         }
     }
 
+    /** An unfinished registration can be redone; a verified account waiting for approval cannot be overwritten. */
+    private void replaceUnverified(User existing) {
+        if (existing.isEmailVerified()) {
+            throw new BadRequestException("This account is waiting for admin approval.");
+        }
+        userRepository.delete(existing);
+    }
+
     @Override
     public ApiResponse<String> sendOtp(OtpRequest request) {
-        String otp = String.format("%06d", new Random().nextInt(999999));
+        String otp = String.format("%06d", RANDOM.nextInt(1_000_000));
         
         OTPVerification otpVerification = OTPVerification.builder()
                 .target(request.getTarget())
@@ -215,52 +224,52 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public ApiResponse<?> verifyOtp(OtpRequest request) {
-        boolean isMockOtp = "123456".equals(request.getOtp());
-        boolean isVerified = false;
+        consumeOtp(request.getTarget(), request.getOtp());
 
-        if (isMockOtp) {
-            isVerified = true;
-        } else {
-            Optional<OTPVerification> otpOpt = Optional.empty();
-            if (request.getTarget() != null && !request.getTarget().isEmpty()) {
-                otpOpt = otpRepository.findTopByTargetOrderByCreatedAtDesc(request.getTarget());
-            }
-
-            if (otpOpt.isPresent() && otpOpt.get().getOtp().equals(request.getOtp())) {
-                if (otpOpt.get().getExpiresAt().isBefore(Instant.now())) {
-                    throw new BadRequestException("OTP has expired");
-                }
-                OTPVerification otpVal = otpOpt.get();
-                otpVal.setVerified(true);
-                otpRepository.save(otpVal);
-                isVerified = true;
-            }
-        }
-
-        if (isVerified) {
-            if (request.getTarget() != null && !request.getTarget().isEmpty()) {
-                Optional<User> userOpt = userRepository.findByEmail(request.getTarget());
-                if (!userOpt.isPresent()) {
-                    userOpt = userRepository.findByMobile(request.getTarget());
-                }
-
-                if (userOpt.isPresent()) {
-                    User user = userOpt.get();
-                    if (user.getRole() == RoleType.CUSTOMER) {
-                        user.setStatus(AccountStatus.ACTIVE);
-                    } else {
-                        // Farmers and Delivery partners need admin approval
-                        user.setStatus(AccountStatus.PENDING);
-                    }
-                    userRepository.save(user);
-                    String jwt = tokenProvider.generateTokenFromUsername(user.getEmail() != null ? user.getEmail() : user.getMobile());
-                    return ApiResponse.success("OTP verified successfully", new JwtAuthenticationResponse(jwt, userMapper.toDto(user)));
-                }
-            }
+        Optional<User> userOpt = userRepository.findByEmail(request.getTarget())
+                .or(() -> userRepository.findByMobile(request.getTarget()));
+        if (userOpt.isEmpty()) {
             return ApiResponse.success("OTP verified successfully", null);
         }
 
-        throw new BadRequestException("Invalid OTP. Enter 123456 for test verification.");
+        User user = userOpt.get();
+        rejectIfBlocked(user);
+        user.setEmailVerified(true);
+        // Farmers and delivery partners stay pending until an admin approves them
+        if (user.getRole() == RoleType.CUSTOMER && user.getStatus() == AccountStatus.PENDING) {
+            user.setStatus(AccountStatus.ACTIVE);
+        }
+        userRepository.save(user);
+        String jwt = tokenProvider.generateTokenFromUsername(user.getEmail() != null ? user.getEmail() : user.getMobile());
+        return ApiResponse.success("OTP verified successfully", new JwtAuthenticationResponse(jwt, userMapper.toDto(user)));
+    }
+
+    /** Checks a code against the latest one sent to the target. A code works once and allows a few wrong guesses. */
+    private void consumeOtp(String target, String code) {
+        if (target == null || target.isBlank() || code == null) {
+            throw new BadRequestException("Invalid OTP");
+        }
+        OTPVerification stored = otpRepository.findTopByTargetOrderByCreatedAtDesc(target)
+                .orElseThrow(() -> new BadRequestException("Invalid OTP"));
+        if (stored.getExpiresAt().isBefore(Instant.now())) {
+            throw new BadRequestException("OTP has expired");
+        }
+        if (!stored.getOtp().equals(code)) {
+            stored.setAttempts(stored.getAttempts() + 1);
+            if (stored.getAttempts() >= MAX_OTP_ATTEMPTS) {
+                otpRepository.deleteByTarget(target);
+            } else {
+                otpRepository.save(stored);
+            }
+            throw new BadRequestException("Invalid OTP");
+        }
+        otpRepository.deleteByTarget(target);
+    }
+
+    private void rejectIfBlocked(User user) {
+        if (user.getStatus() != null && user.getStatus().isBlocked()) {
+            throw new BadRequestException("Account is " + user.getStatus().name().toLowerCase() + ".");
+        }
     }
 
     @Override
@@ -285,37 +294,13 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public ApiResponse<String> resetPassword(String otp, String newPassword, String email) {
-        boolean isMockOtp = "123456".equals(otp);
-        String targetEmail = email;
-
-        if (!isMockOtp) {
-            Optional<OTPVerification> otpOpt = Optional.empty();
-            if (email != null && !email.isEmpty()) {
-                otpOpt = otpRepository.findTopByTargetOrderByCreatedAtDesc(email);
-            } else {
-                otpOpt = otpRepository.findTopByOtpOrderByCreatedAtDesc(otp);
-            }
-
-            if (otpOpt.isEmpty() || !otpOpt.get().getOtp().equals(otp)) {
-                throw new BadRequestException("Invalid OTP");
-            }
-            if (otpOpt.get().getExpiresAt().isBefore(Instant.now())) {
-                throw new BadRequestException("OTP has expired");
-            }
-            targetEmail = otpOpt.get().getTarget();
-
-            OTPVerification otpVal = otpOpt.get();
-            otpVal.setVerified(true);
-            otpRepository.save(otpVal);
-        }
-
-        if (targetEmail == null || targetEmail.isEmpty()) {
+        if (email == null || email.isBlank()) {
             throw new BadRequestException("Email is required for password reset");
         }
+        consumeOtp(email, otp);
 
-        final String finalTargetEmail = targetEmail;
-        User user = userRepository.findByEmail(finalTargetEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + finalTargetEmail));
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
 
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
