@@ -148,7 +148,7 @@ const ProductDetails = () => {
             product.reviews.map((rev, idx) => (
               <div key={idx} className="p-4 bg-gray-50 rounded-2xl border border-gray-100 space-y-2">
                 <div className="flex justify-between items-center text-xs font-bold">
-                  <span className="text-gray-700">{rev.user}</span>
+                  <span className="text-gray-700">{rev.userName || rev.user}</span>
                   <span className="text-yellow-500">{"★".repeat(Math.round(rev.rating))}</span>
                 </div>
                 <p className="text-xs text-gray-600 leading-relaxed">{rev.comment}</p>

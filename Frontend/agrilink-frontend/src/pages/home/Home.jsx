@@ -822,13 +822,13 @@ const Home = () => {
           <div className="relative z-10 flex justify-between items-center">
             <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold text-xs px-3.5 py-2 rounded-full flex items-center gap-2">
               <span className="w-2.5 h-2.5 bg-emerald-400 rounded-full relative pulse-dot" />
-              Live Interactive GPS Grid Map
+              Farms on AgriLink
             </span>
-            <span className="text-slate-400 text-xs font-bold">Showing {farmers.length} nearby locations</span>
+            <span className="text-slate-400 text-xs font-bold">{farmers.length} registered farms</span>
           </div>
 
           <div className="relative z-10 grid sm:grid-cols-3 gap-5 my-8">
-            {farmers.length > 0 ? farmers.slice(3, 10).map((farmer, idx) => (
+            {farmers.length > 0 ? farmers.slice(0, 6).map((farmer, idx) => (
               <div
                 key={farmer.farmerId || idx}
                 onClick={() => navigate(`/customer/products?farmerId=${farmer.farmerId}`)}
@@ -845,13 +845,12 @@ const Home = () => {
                 </div>
 
                 <div className="bg-slate-950 p-3 rounded-xl space-y-1.5 text-[10px] text-slate-400 font-bold font-mono">
-                  <p>📍 GPS: <span className="text-emerald-400">{farmer.lat}, {farmer.lng}</span></p>
-                  <p>🏡 village: {farmer.village} ({farmer.mandal})</p>
-                  <p className="text-amber-400">⚡ Distance: {farmer.distance} km</p>
+                  <p>🏡 {[farmer.village, farmer.district].filter(Boolean).join(', ') || 'Location not added yet'}</p>
+                  <p className="text-emerald-400">{farmer.availableProducts} products available</p>
                 </div>
               </div>
             )) : (
-              <div className="col-span-3 text-center text-slate-500 py-8">Loading agricultural locations...</div>
+              <div className="col-span-3 text-center text-slate-500 py-8">{loading ? 'Loading farms...' : 'No farms registered yet.'}</div>
             )}
           </div>
 

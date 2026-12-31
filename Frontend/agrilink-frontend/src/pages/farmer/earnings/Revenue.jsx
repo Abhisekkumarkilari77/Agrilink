@@ -35,30 +35,28 @@ const Revenue = () => {
       return;
     }
 
-    if (amt > (data?.monthly || 0)) {
-      addToast('Insufficient funds for withdrawal. Maximum limit is monthly balance.', 'error');
+    if (amt > (data?.available || 0)) {
+      addToast(`You can withdraw up to ₹${data?.available || 0}.`, 'error');
       return;
     }
 
     try {
-      const res = await farmerService.requestWithdrawal(amt, { bankAcc });
+      const res = await farmerService.requestWithdrawal(amt, bankAcc);
       addToast(res.message, 'success');
       setWithdrawAmt('');
       setBankAcc('');
+      fetchRevenue();
     } catch (err) {
-      addToast('Withdrawal request failed.', 'error');
+      addToast(err.message || 'Withdrawal request failed.', 'error');
     }
   };
 
   if (loading) return <SkeletonDashboard />;
 
-  // Chart data
-  const chartData = data?.monthlyBreakdown || [
-    { month: 'Jan', amount: 3200 }, { month: 'Feb', amount: 4100 },
-    { month: 'Mar', amount: 3800 }, { month: 'Apr', amount: 5200 },
-    { month: 'May', amount: 4700 }, { month: 'Jun', amount: 6100 },
-  ];
-  const maxAmount = Math.max(...chartData.map(d => d.amount));
+  if (!data) return <p className="text-center text-sm text-stone-400 py-24">Earnings could not be loaded. Please refresh.</p>;
+
+  const chartData = data.monthlyBreakdown || [];
+  const maxAmount = Math.max(1, ...chartData.map(d => d.amount));
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -98,6 +96,7 @@ const Revenue = () => {
         {/* Withdraw Panel */}
         <div className="bg-white rounded-3xl p-6 border border-stone-100 shadow-sm space-y-4 animate-fadeIn" style={{ animationDelay: '0.5s' }}>
           <h3 className="text-lg font-bold text-stone-800 border-b border-stone-100 pb-4">Request Withdrawal</h3>
+          <p className="text-xs font-bold text-stone-500">Available to withdraw: <span className="text-emerald-600">₹{data.available}</span></p>
 
           <form onSubmit={handleWithdraw} className="space-y-4 text-xs">
             <div>
@@ -132,11 +131,18 @@ const Revenue = () => {
         <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-stone-100 shadow-sm space-y-4 animate-fadeIn" style={{ animationDelay: '0.6s' }}>
           <h3 className="text-lg font-bold text-stone-800 border-b border-stone-100 pb-4">Transaction History</h3>
           <div className="space-y-3">
-            {data?.transactions.map((tx, idx) => (
+            {(data.withdrawals || []).map(w => (
+              <div key={w.id} className="p-4 border border-amber-100 rounded-2xl flex justify-between items-center text-xs bg-amber-50/40">
+                <p className="font-bold text-stone-700">Withdrawal to {w.bankDetails}</p>
+                <span className="font-black text-stone-700">₹{w.amount} · {w.status}</span>
+              </div>
+            ))}
+            {(data.transactions || []).length === 0 && <p className="text-xs text-stone-400 py-6 text-center">No delivered orders yet.</p>}
+            {(data.transactions || []).map((tx, idx) => (
               <div key={idx} className="p-4 border border-stone-100 rounded-2xl flex justify-between items-center text-xs bg-stone-50/50 hover:bg-stone-50 transition">
                 <div>
                   <p className="font-bold text-stone-800">Tx ID: {tx.id} <span className="text-stone-400 font-medium">(Order: {tx.orderId})</span></p>
-                  <p className="text-stone-500 mt-1 font-medium">Paid by {tx.customer} on {tx.date}</p>
+                  <p className="text-stone-500 mt-1 font-medium">{tx.customer} · delivered {tx.date}</p>
                 </div>
                 <div className="text-right space-y-1">
                   <span className="font-black text-emerald-600 block text-sm">+ ₹{tx.amount}</span>

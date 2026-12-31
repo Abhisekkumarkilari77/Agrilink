@@ -144,6 +144,7 @@ const Dashboard = () => {
             Notifications
           </h3>
           <div className="space-y-3">
+            {!data?.notifications.length && <p className="text-xs text-stone-400">No updates yet. Your order updates appear here.</p>}
             {data?.notifications.map((notif, idx) => (
               <div
                 key={notif.id}
@@ -163,6 +164,7 @@ const Dashboard = () => {
         <div className="bg-white rounded-3xl p-6 border border-stone-100 shadow-sm space-y-4 animate-fadeIn" style={{ animationDelay: '0.35s' }}>
           <h3 className="text-lg font-bold text-stone-800">Recently Ordered</h3>
           <div className="space-y-3">
+            {!data?.recentProducts.length && <p className="text-xs text-stone-400">Nothing ordered yet.</p>}
             {data?.recentProducts.map((prod, idx) => (
               <div key={idx} className="flex justify-between items-center p-3.5 border border-stone-50 rounded-xl hover:bg-stone-50/50 transition">
                 <div>

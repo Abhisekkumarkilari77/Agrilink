@@ -1,5 +1,6 @@
 package com.agrilink.mapper;
 
+import com.agrilink.service.SettingsService;
 import com.agrilink.dto.order.OrderResponse;
 import com.agrilink.entity.auth.User;
 import com.agrilink.entity.farmer.Farm;
@@ -18,6 +19,7 @@ public class OrderMapper {
 
     private final UserRepository userRepository;
     private final FarmRepository farmRepository;
+    private final SettingsService settingsService;
 
     public OrderResponse toResponse(Order order) {
         if (order == null) {
@@ -35,6 +37,8 @@ public class OrderMapper {
                 .status(order.getStatus())
                 .trackingSteps(order.getTrackingSteps())
                 .deliveryPartnerId(order.getDeliveryPartnerId())
+                .cancelReason(order.getCancelReason())
+                .deliveryFee(order.getDeliveryFee() != null ? order.getDeliveryFee() : settingsService.current().getDeliveryCharge())
                 .farmerId(order.getFarmerId())
                 .pickupStatus(order.getPickupStatus())
                 .deliveryStatus(order.getDeliveryStatus())
@@ -69,7 +73,9 @@ public class OrderMapper {
             }
             Optional<Farm> farmOpt = farmRepository.findByFarmerId(order.getFarmerId());
             if (farmOpt.isPresent()) {
-                builder.farmerAddress(farmOpt.get().getCompleteAddress());
+                builder.farmerAddress(farmOpt.get().getCompleteAddress())
+                        .farmerLat(farmOpt.get().getLat())
+                        .farmerLng(farmOpt.get().getLng());
             }
         }
 

@@ -21,13 +21,13 @@ const Products = () => {
     fetchProducts();
   }, []);
 
-  const handleHide = async (id) => {
+  const handleHide = async (id, hidden) => {
     try {
-      await adminService.hideProduct(id);
+      await adminService.hideProduct(id, hidden);
       setMessage('Product visibility updated.');
       fetchProducts();
     } catch (err) {
-      alert('Failed to hide product.');
+      alert(err.message || 'Failed to hide product.');
     }
   };
 
@@ -38,7 +38,7 @@ const Products = () => {
         setMessage('Product deleted.');
         fetchProducts();
       } catch (err) {
-        alert('Failed to delete product.');
+        alert(err.message || 'Failed to delete product.');
       }
     }
   };
@@ -76,13 +76,13 @@ const Products = () => {
                 <td className="px-6 py-4">₹{p.price} / kg</td>
                 <td className="px-6 py-4">{p.quantity} kg</td>
                 <td className="px-6 py-4">
-                  <span className={`px-2.5 py-0.5 rounded-full font-bold ${p.status === 'Hidden' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
+                  <span className={`px-2.5 py-0.5 rounded-full font-bold ${p.status === 'HIDDEN' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
                     {p.status}
                   </span>
                 </td>
                 <td className="px-6 py-4 text-right space-x-2">
-                  <button onClick={() => handleHide(p.id)} className="px-2.5 py-1.5 border hover:bg-gray-100 rounded-lg font-bold text-gray-700">
-                    {p.status === 'Hidden' ? 'Show Crop' : 'Hide Crop'}
+                  <button onClick={() => handleHide(p.id, p.status !== 'HIDDEN')} className="px-2.5 py-1.5 border hover:bg-gray-100 rounded-lg font-bold text-gray-700">
+                    {p.status === 'HIDDEN' ? 'Show Crop' : 'Hide Crop'}
                   </button>
                   <button onClick={() => handleDelete(p.id)} className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg font-bold border border-red-200">
                     Delete

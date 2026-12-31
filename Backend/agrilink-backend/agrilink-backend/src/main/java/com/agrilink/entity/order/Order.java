@@ -43,6 +43,11 @@ public class Order {
     private List<String> trackingSteps = new ArrayList<>();
 
     private String deliveryPartnerId;
+    private String cancelReason;
+    private Boolean stockReserved;
+    private Double deliveryFee;
+    /** Delivery partners who turned this job down. */
+    private List<String> declinedBy;
     private String farmerId;
 
     // Delivery & OTP flow enhancements

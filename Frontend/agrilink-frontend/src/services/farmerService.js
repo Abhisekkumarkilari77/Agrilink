@@ -1,5 +1,9 @@
 import axiosInstance, { MOCK_MODE } from '../api/axiosConfig';
 
+const unwrap = (response) => response.data.data ?? response.data;
+// The server calls it "description", the farm page "farmDesc"
+const toProfile = (farm) => ({ ...farm, farmDesc: farm.description || '' });
+
 // Mock Profile Loader
 const getMockProfile = () => {
   const profile = localStorage.getItem('agrilink_farm_profile');
@@ -32,7 +36,7 @@ export const farmerService = {
       await new Promise(resolve => setTimeout(resolve, 400));
       return getMockProfile();
     }
-    return getMockProfile();
+    return toProfile(unwrap(await axiosInstance.get('/farmer/farm')));
   },
 
   updateFarmProfile: async (data) => {
@@ -43,7 +47,8 @@ export const farmerService = {
       localStorage.setItem('agrilink_farm_profile', JSON.stringify(updated));
       return updated;
     }
-    return data;
+    const { farmDesc, ...rest } = data;
+    return toProfile(unwrap(await axiosInstance.put('/farmer/farm', { ...rest, description: farmDesc })));
   },
 
   getProducts: async (farmerId) => {
@@ -131,7 +136,7 @@ export const farmerService = {
     return response.data.data || response.data;
   },
 
-  updateOrderStatus: async (orderId, status) => {
+  updateOrderStatus: async (orderId, status, reason) => {
     if (MOCK_MODE) {
       await new Promise(resolve => setTimeout(resolve, 500));
       const orders = JSON.parse(localStorage.getItem('agrilink_mock_orders') || '[]');
@@ -150,7 +155,7 @@ export const farmerService = {
       const response = await axiosInstance.put(`/farmer/orders/${orderId}/accept`);
       return response.data.data || response.data;
     }
-    const response = await axiosInstance.put(`/orders/${orderId}/status?status=${status}`);
+    const response = await axiosInstance.put(`/orders/${orderId}/status`, null, { params: { status, reason } });
     return response.data.data || response.data;
   },
 
@@ -167,9 +172,7 @@ export const farmerService = {
         ]
       };
     }
-    const user = JSON.parse(localStorage.getItem('agrilink_user') || '{}');
-    const response = await axiosInstance.get(`/payments/user/${user.id}`);
-    return response.data.data || response.data;
+    return unwrap(await axiosInstance.get('/farmer/earnings'));
   },
 
   requestWithdrawal: async (amount, bankDetails) => {
@@ -177,7 +180,7 @@ export const farmerService = {
       await new Promise(resolve => setTimeout(resolve, 800));
       return { message: 'Withdrawal request submitted to admin for verification.' };
     }
-    return { message: 'Withdrawal request submitted' };
+    return (await axiosInstance.post('/farmer/withdrawals', { amount, bankDetails })).data;
   },
 
   uploadProductImage: async (file) => {

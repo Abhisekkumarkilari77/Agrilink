@@ -40,6 +40,9 @@ public class AddressController {
         if (existing.isEmpty()) {
             address.setDefault(true);
         }
+        if (address.isDefault()) {
+            clearDefault(existing);
+        }
         Address saved = addressRepository.save(address);
         return ResponseEntity.ok(ApiResponse.success("Address created successfully", saved));
     }
@@ -56,8 +59,22 @@ public class AddressController {
         existing.setState(address.getState());
         existing.setPincode(address.getPincode());
         existing.setDefault(address.isDefault());
+        if (address.isDefault()) {
+            clearDefault(addressRepository.findByUserId(existing.getUserId()).stream()
+                    .filter(other -> !other.getId().equals(id))
+                    .toList());
+        }
         Address updated = addressRepository.save(existing);
         return ResponseEntity.ok(ApiResponse.success("Address updated successfully", updated));
+    }
+
+    private void clearDefault(List<Address> others) {
+        for (Address other : others) {
+            if (other.isDefault()) {
+                other.setDefault(false);
+                addressRepository.save(other);
+            }
+        }
     }
 
     @DeleteMapping("/{id}")

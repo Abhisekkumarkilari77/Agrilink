@@ -15,7 +15,8 @@ const AssignedOrders = () => {
       const avail = await deliveryService.getAssignedOrders();
       const mine = await deliveryService.getMyDeliveries();
       setAvailableOrders(avail || []);
-      setMyOrders(mine || []);
+      // Jobs not yet accepted stay under Available
+      setMyOrders((mine || []).filter(o => !['FARMER_ACCEPTED', 'PACKED', 'CANCELLED', 'DELIVERED'].includes(o.status)));
     } catch (err) {
       console.error(err);
     } finally {
@@ -34,7 +35,7 @@ const AssignedOrders = () => {
       fetchOrders();
       setActiveTab('my');
     } catch (err) {
-      alert('Failed to accept delivery.');
+      alert(err.message || 'Failed to accept delivery.');
     }
   };
 
@@ -46,7 +47,7 @@ const AssignedOrders = () => {
         setMessage('Delivery assignment rejected.');
         fetchOrders();
       } catch (err) {
-        alert('Failed to reject assignment.');
+        alert(err.message || 'Failed to reject assignment.');
       }
     }
   };
@@ -119,8 +120,7 @@ const AssignedOrders = () => {
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t text-[10px] text-gray-500 font-bold">
                     <div><span className="block text-gray-400">PAYMENT</span>{o.paymentMethod || 'Online'}</div>
                     <div><span className="block text-gray-400">TOTAL AMOUNT</span>₹{o.total}</div>
-                    <div><span className="block text-gray-400">ESTIMATED EARNINGS</span>₹40</div>
-                    <div><span className="block text-gray-400">DISTANCE</span>4.2 km</div>
+                    <div><span className="block text-gray-400">YOUR EARNINGS</span>₹{o.deliveryFee}</div>
                   </div>
                 </div>
 

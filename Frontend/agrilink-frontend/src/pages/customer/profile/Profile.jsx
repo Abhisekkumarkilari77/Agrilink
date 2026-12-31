@@ -53,7 +53,7 @@ const Profile = () => {
       setMessage('Profile updated successfully!');
       loadData();
     } catch (err) {
-      alert('Failed to update profile.');
+      alert(err.message || 'Failed to update profile.');
     }
   };
 
@@ -71,7 +71,7 @@ const Profile = () => {
       const updatedAddrs = await customerService.getAddresses();
       setAddresses(updatedAddrs);
     } catch (err) {
-      alert('Failed to save address.');
+      alert(err.message || 'Failed to save address.');
     }
   };
 
@@ -92,14 +92,20 @@ const Profile = () => {
 
   const handleDeleteAddress = async (id) => {
     if (window.confirm('Are you sure you want to delete this address?')) {
-      const updatedAddrs = await customerService.deleteAddress(id);
-      setAddresses(updatedAddrs);
+      try {
+        setAddresses(await customerService.deleteAddress(id));
+      } catch (err) {
+        alert(err.message || 'Failed to delete address.');
+      }
     }
   };
 
   const handleSetDefault = async (id) => {
-    const updatedAddrs = await customerService.setDefaultAddress(id);
-    setAddresses(updatedAddrs);
+    try {
+      setAddresses(await customerService.setDefaultAddress(id));
+    } catch (err) {
+      alert(err.message || 'Failed to set the default address.');
+    }
   };
 
   const resetForm = () => {

@@ -24,25 +24,13 @@ const ProductList = () => {
   }, []);
 
   const handleDelete = async (prodId, prodName) => {
-    // Check pending orders constraint
-    const orders = JSON.parse(localStorage.getItem('agrilink_mock_orders') || '[]');
-    const hasPendingOrders = orders.some(o => 
-      (o.status === 'PENDING' || o.status === 'ACCEPTED') && 
-      o.items.some(item => item.name === prodName)
-    );
-
-    if (hasPendingOrders) {
-      alert(`Delete Disabled.\nReason: Pending orders exist for "${prodName}".`);
-      return;
-    }
-
     if (window.confirm(`Are you sure you want to delete "${prodName}"?`)) {
       try {
         await farmerService.deleteProduct(prodId);
         alert('Product deleted.');
         fetchProducts();
       } catch (err) {
-        alert('Failed to delete product.');
+        alert(err.message || 'Failed to delete product.');
       }
     }
   };

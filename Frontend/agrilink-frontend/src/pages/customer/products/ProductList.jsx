@@ -21,7 +21,7 @@ const ProductList = () => {
 
   const categories = [
     'All', 'Vegetables', 'Fruits', 'Leafy Vegetables', 'Cereals', 'Pulses',
-    'Rice', 'Wheat', 'Millets', 'Spices', 'Dry Fruits',
+    'Grains', 'Rice', 'Wheat', 'Millets', 'Spices', 'Dry Fruits',
     'Dairy', 'Eggs', 'Honey', 'Flowers', 'Herbs',
     'Seeds', 'Organic Products', 'Fertilizers', 'Plants', 'Seasonal Products'
   ];
@@ -52,6 +52,11 @@ const ProductList = () => {
       );
     }
 
+    const farmerId = searchParams.get('farmerId');
+    if (farmerId) {
+      result = result.filter(p => p.farmerId === farmerId);
+    }
+
     if (category !== 'All') {
       result = result.filter(p => p.category === category);
     }
@@ -77,7 +82,7 @@ const ProductList = () => {
     }
 
     return result;
-  }, [products, search, category, organicOnly, maxPrice, maxDistance, minRating, sortBy]);
+  }, [products, search, category, organicOnly, maxPrice, maxDistance, minRating, sortBy, searchParams]);
 
   return (
     <div className="space-y-8">

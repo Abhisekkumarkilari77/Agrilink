@@ -1,11 +1,36 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import orderService from '../../../services/orderService';
+import reviewService from '../../../services/reviewService';
+import { downloadInvoice } from '../../../utils/invoice';
+import ReportProblem from '../../../components/common/ReportProblem';
 
 const OrderHistory = () => {
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [feedbackFor, setFeedbackFor] = useState(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  const [productId, setProductId] = useState('');
+
+  const openFeedback = (order) => {
+    setFeedbackFor(order.id);
+    setProductId(order.items[0]?.productId || '');
+    setRating(5);
+    setComment('');
+  };
+
+  const sendFeedback = async (e) => {
+    e.preventDefault();
+    try {
+      await reviewService.addReview(productId, Number(rating), comment);
+      setFeedbackFor(null);
+      alert('Thank you. Your review is saved.');
+    } catch (err) {
+      alert(err.message || 'Could not save your review.');
+    }
+  };
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -70,19 +95,42 @@ const OrderHistory = () => {
                 ))}
               </div>
 
+              {order.cancelReason && (
+                <p className="text-xs text-red-600">Cancelled because: {order.cancelReason}</p>
+              )}
+
+              {feedbackFor === order.id && (
+                <form onSubmit={sendFeedback} className="p-4 bg-gray-50 rounded-2xl space-y-2 text-xs">
+                  <div className="flex flex-wrap gap-2">
+                    <select value={productId} onChange={(e) => setProductId(e.target.value)} className="border rounded-lg px-2 py-1">
+                      {order.items.map(item => <option key={item.productId} value={item.productId}>{item.name}</option>)}
+                    </select>
+                    <select value={rating} onChange={(e) => setRating(e.target.value)} className="border rounded-lg px-2 py-1">
+                      {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} star{n > 1 ? 's' : ''}</option>)}
+                    </select>
+                  </div>
+                  <textarea value={comment} onChange={(e) => setComment(e.target.value)} required maxLength={500}
+                    placeholder="How was it?" className="w-full border rounded-lg px-2 py-1" />
+                  <div className="flex gap-2">
+                    <button type="submit" className="px-4 py-2 bg-primary text-white font-bold rounded-xl">Send Review</button>
+                    <button type="button" onClick={() => setFeedbackFor(null)} className="px-4 py-2 border rounded-xl font-bold">Close</button>
+                  </div>
+                </form>
+              )}
+
+              <ReportProblem orderId={order.id} />
+
               {/* Actions */}
               <div className="flex flex-wrap gap-3 pt-3 border-t">
                 <button
-                  onClick={() => alert('Invoice download triggered.')}
+                  onClick={() => downloadInvoice(order)}
                   className="px-4 py-2 border rounded-xl hover:bg-gray-50 text-xs font-bold text-gray-700 transition"
                 >
                   Download Invoice
                 </button>
                 {order.status === 'DELIVERED' && (
                   <button
-                    onClick={() => {
-                      alert('Redirecting to reviews submission panel.');
-                    }}
+                    onClick={() => openFeedback(order)}
                     className="px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold rounded-xl transition"
                   >
                     Leave Feedback

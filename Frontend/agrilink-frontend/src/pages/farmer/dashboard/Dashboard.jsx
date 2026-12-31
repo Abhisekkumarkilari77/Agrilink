@@ -47,7 +47,7 @@ const Dashboard = () => {
   const [profile, setProfile] = useState(null);
   const [earnings, setEarnings] = useState(null);
   const [orders, setOrders] = useState([]);
-  const [productsCount, setProductsCount] = useState(0);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -60,7 +60,7 @@ const Dashboard = () => {
         setProfile(prof);
         setEarnings(earn);
         setOrders(ords);
-        setProductsCount(prods.length);
+        setProducts(prods);
       } catch (err) {
         console.error(err);
       } finally {
@@ -72,15 +72,13 @@ const Dashboard = () => {
 
   if (loading) return <SkeletonDashboard />;
 
-  // Revenue chart data
-  const chartData = earnings?.monthlyBreakdown || [
-    { month: 'Jan', amount: 3200 }, { month: 'Feb', amount: 4100 },
-    { month: 'Mar', amount: 3800 }, { month: 'Apr', amount: 5200 },
-    { month: 'May', amount: 4700 }, { month: 'Jun', amount: 6100 },
-  ];
-  const maxAmount = Math.max(...chartData.map(d => d.amount));
+  const chartData = earnings?.monthlyBreakdown || [];
+  const maxAmount = Math.max(1, ...chartData.map(d => d.amount));
 
-  const pendingOrders = orders.filter(o => o.status === 'PENDING' || o.status === 'ACCEPTED').length;
+  const pendingOrders = orders.filter(o => ['PENDING', 'ORDER_PLACED', 'CONFIRMED'].includes(o.status)).length;
+  const todaysOrders = orders.filter(o => o.date && new Date(o.date).toDateString() === new Date().toDateString()).length;
+  const lowStock = products.filter(p => p.quantity <= 10);
+  const recentOrders = [...orders].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 5);
 
   return (
     <div className="space-y-8">
@@ -92,15 +90,15 @@ const Dashboard = () => {
             <span className="w-2 h-2 bg-emerald-300 rounded-full relative pulse-dot" />
             Verified Farmer
           </span>
-          <h1 className="text-3xl md:text-4xl font-black tracking-tight">Welcome, {user?.name || 'Ramesh Patel'}</h1>
-          <p className="text-white/70 font-medium text-sm">{profile?.farmName || 'Green Valley Farms'}</p>
+          <h1 className="text-3xl md:text-4xl font-black tracking-tight">Welcome, {user?.name || 'Farmer'}</h1>
+          <p className="text-white/70 font-medium text-sm">{profile?.farmName || ''}</p>
         </div>
       </div>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard label="Products listed" value={productsCount} icon="🌽" color="bg-emerald-50" delay={0.05} />
-        <StatCard label="Today's Orders" value={orders.length} icon="📋" color="bg-blue-50" delay={0.1} />
+        <StatCard label="Products listed" value={products.length} icon="🌽" color="bg-emerald-50" delay={0.05} />
+        <StatCard label="Today's Orders" value={todaysOrders} icon="📋" color="bg-blue-50" delay={0.1} />
         <StatCard label="Pending" value={pendingOrders} icon="⏳" color="bg-amber-50" delay={0.15} />
         <StatCard label="Monthly Revenue" value={earnings?.monthly || 0} icon="💰" color="bg-emerald-50" prefix="₹" delay={0.2} />
       </div>
@@ -154,7 +152,7 @@ const Dashboard = () => {
             {orders.length === 0 ? (
               <p className="text-xs text-stone-400 py-6 text-center">No recent orders received.</p>
             ) : (
-              orders.map((order, idx) => (
+              recentOrders.map((order, idx) => (
                 <div key={order.id} className="p-4 border border-stone-100 rounded-2xl flex justify-between items-center bg-stone-50/30 text-xs hover:bg-stone-50 transition animate-fadeIn" style={{ animationDelay: `${idx * 0.04}s` }}>
                   <div>
                     <span className="font-bold text-stone-800">Order ID: {order.id}</span>
@@ -177,15 +175,19 @@ const Dashboard = () => {
         <div className="bg-white rounded-3xl p-6 border border-stone-100 shadow-sm space-y-4 animate-fadeIn" style={{ animationDelay: '0.4s' }}>
           <h3 className="text-lg font-bold text-stone-800">Crop Alerts</h3>
           <div className="space-y-3 text-xs">
-            <div className="p-3.5 bg-amber-50 text-amber-800 border border-amber-100 rounded-xl font-medium">
-              ⚠️ <span className="font-bold">Organic Tomatoes</span> inventory is running low (4 kg left).
-            </div>
-            <div className="p-3.5 bg-emerald-50 text-emerald-800 border border-emerald-100 rounded-xl font-medium">
-              ✅ Payment of <span className="font-bold">₹70</span> credited for Order #ord-101.
-            </div>
-            <div className="p-3.5 bg-blue-50 text-blue-800 border border-blue-100 rounded-xl font-medium">
-              💬 Customer Abhisek added a <span className="font-bold">5★ review</span> for Alphonso Mangoes.
-            </div>
+            {lowStock.map(p => (
+              <div key={p.id} className="p-3.5 bg-amber-50 text-amber-800 border border-amber-100 rounded-xl font-medium">
+                ⚠️ <span className="font-bold">{p.name}</span> {p.quantity > 0 ? `is running low (${p.quantity} kg left).` : 'is out of stock.'}
+              </div>
+            ))}
+            {pendingOrders > 0 && (
+              <div className="p-3.5 bg-blue-50 text-blue-800 border border-blue-100 rounded-xl font-medium">
+                📋 {pendingOrders} order{pendingOrders > 1 ? 's are' : ' is'} waiting for you to accept.
+              </div>
+            )}
+            {lowStock.length === 0 && pendingOrders === 0 && (
+              <p className="text-stone-400 py-4 text-center">Nothing needs your attention.</p>
+            )}
           </div>
         </div>
       </div>

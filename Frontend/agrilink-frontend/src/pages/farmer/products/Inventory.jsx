@@ -20,13 +20,14 @@ const Inventory = () => {
     fetchInventory();
   }, []);
 
-  const handleStockUpdate = async (productId, currentStock, delta) => {
-    const newStock = Math.max(0, currentStock + delta);
+  const handleStockUpdate = async (product, delta) => {
+    const newStock = Math.max(0, product.quantity + delta);
     try {
-      await farmerService.updateProduct(productId, { quantity: newStock });
+      // The server replaces the whole listing, so send all of it back
+      await farmerService.updateProduct(product.id, { ...product, quantity: newStock });
       fetchInventory();
     } catch (err) {
-      alert('Failed to update stock.');
+      alert(err.message || 'Failed to update stock.');
     }
   };
 
@@ -70,13 +71,13 @@ const Inventory = () => {
                   </td>
                   <td className="px-6 py-4 text-right space-x-2">
                     <button
-                      onClick={() => handleStockUpdate(p.id, p.quantity, -10)}
+                      onClick={() => handleStockUpdate(p, -10)}
                       className="px-3 py-1.5 border hover:bg-gray-100 text-xs font-semibold rounded-lg"
                     >
                       -10 kg
                     </button>
                     <button
-                      onClick={() => handleStockUpdate(p.id, p.quantity, 10)}
+                      onClick={() => handleStockUpdate(p, 10)}
                       className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg transition"
                     >
                       +10 kg

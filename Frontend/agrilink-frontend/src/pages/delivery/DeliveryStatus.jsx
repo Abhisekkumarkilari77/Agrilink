@@ -39,7 +39,7 @@ const DeliveryStatus = () => {
       await deliveryService.updateDeliveryStatus(id, nextStatus);
       loadOrder();
     } catch (err) {
-      alert('Failed to update stage.');
+      alert(err.message || 'Failed to update stage.');
     }
   };
 
@@ -59,10 +59,15 @@ const DeliveryStatus = () => {
     }
   };
 
-  const handleReportEmergency = () => {
+  const handleReportEmergency = async () => {
     const issue = window.prompt('Describe the emergency (Vehicle Breakdown / Product Damaged / Customer Unreachable):');
     if (issue) {
-      alert('Emergency reported successfully. Admin team will contact you shortly.');
+      try {
+        await deliveryService.reportEmergency(id, issue);
+        alert('Emergency sent to the admins.');
+      } catch (err) {
+        alert(err.message || 'Could not send the report. Please call your admin.');
+      }
     }
   };
 

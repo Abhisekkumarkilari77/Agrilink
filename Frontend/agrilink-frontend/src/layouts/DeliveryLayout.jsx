@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import deliveryService from '../services/deliveryService';
@@ -7,13 +7,19 @@ const DeliveryLayout = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [online, setOnline] = useState(deliveryService.getOnlineStatus());
+  const [online, setOnline] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const handleToggleOnline = () => {
-    const nextStatus = !online;
-    deliveryService.toggleOnline(nextStatus);
-    setOnline(nextStatus);
+  useEffect(() => {
+    deliveryService.getOnlineStatus().then(setOnline).catch(err => console.error(err));
+  }, []);
+
+  const handleToggleOnline = async () => {
+    try {
+      setOnline(await deliveryService.toggleOnline(!online));
+    } catch (err) {
+      alert(err.message || 'Could not change your status.');
+    }
   };
 
   const navLinks = [

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import orderService from '../../../services/orderService';
+import ReportProblem from '../../../components/common/ReportProblem';
 
 const STATUS_STEPS = [
   { key: 'ORDER_PLACED', label: 'Order Placed', desc: 'Order sent to farmer' },
@@ -16,12 +17,18 @@ const getStepIndex = (status) => {
     case 'ORDER_PLACED':
     case 'PENDING':
       return 0;
+    case 'CONFIRMED':
     case 'FARMER_ACCEPTED':
+    case 'PACKED':
       return 1;
+    case 'ASSIGNED':
+    case 'ACCEPTED':
     case 'DELIVERY_ACCEPTED':
+    case 'REACHED_FARMER':
       return 2;
     case 'PICKED_UP':
       return 3;
+    case 'IN_TRANSIT':
     case 'OUT_FOR_DELIVERY':
       return 4;
     case 'DELIVERED':
@@ -60,26 +67,7 @@ const CurrentOrders = () => {
         setMessage('Order cancelled successfully.');
         fetchOrders();
       } catch (err) {
-        alert('Failed to cancel order.');
-      }
-    }
-  };
-
-  const handleAdvanceStatus = async (order) => {
-    const currentIndex = getStepIndex(order.status);
-    if (currentIndex < STATUS_STEPS.length - 1) {
-      const nextStatus = STATUS_STEPS[currentIndex + 1].key;
-      try {
-        const local = JSON.parse(localStorage.getItem('agrilink_mock_orders') || '[]');
-        const idx = local.findIndex(o => o.id === order.id);
-        if (idx !== -1) {
-          local[idx].status = nextStatus;
-          localStorage.setItem('agrilink_mock_orders', JSON.stringify(local));
-        }
-        setMessage(`Order ${order.id} status updated to ${nextStatus}`);
-        fetchOrders();
-      } catch (err) {
-        console.error(err);
+        alert(err.message || 'Failed to cancel order.');
       }
     }
   };
@@ -139,14 +127,7 @@ const CurrentOrders = () => {
                   </div>
                   <div className="flex items-center space-x-3">
                     <span className="text-sm font-black text-stone-800">Grand Total: ₹{order.total}</span>
-                    <button
-                      onClick={() => handleAdvanceStatus(order)}
-                      title="Simulate next delivery status"
-                      className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold hover:bg-emerald-100 transition"
-                    >
-                      ⚡ Advance Status
-                    </button>
-                    {(order.status === 'PENDING' || order.status === 'ORDER_PLACED') && (
+                    {!['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(order.status) && (
                       <button
                         onClick={() => handleCancel(order.id)}
                         className="px-3 py-1.5 border border-red-200 text-red-600 rounded-xl hover:bg-red-50 text-xs font-bold transition"
@@ -169,7 +150,7 @@ const CurrentOrders = () => {
                   </div>
                   <div>
                     <span className="text-stone-400 font-bold block text-[10px] uppercase">Delivery Partner</span>
-                    <span className="font-bold text-emerald-600 block mt-0.5">Ravi Kumar (KA-01-EF-4567)</span>
+                    <span className="font-bold text-emerald-600 block mt-0.5">{order.deliveryPartnerId ? 'Assigned' : 'Not assigned yet'}</span>
                   </div>
                 </div>
 
@@ -181,7 +162,7 @@ const CurrentOrders = () => {
                       <div key={idx} className="flex justify-between items-center p-3 bg-stone-50/70 border border-stone-100 rounded-xl">
                         <div>
                           <span className="font-bold text-stone-800">{item.name}</span>
-                          <p className="text-[10px] text-stone-400">Farmer: {item.farmerName || 'Rajesh Organic Farm'}</p>
+                          <p className="text-[10px] text-stone-400">Farmer: {item.farmerName || 'Unknown'}</p>
                         </div>
                         <div className="text-right">
                           <span className="font-extrabold text-stone-800">₹{item.price * item.quantity}</span>
@@ -191,6 +172,8 @@ const CurrentOrders = () => {
                     ))}
                   </div>
                 </div>
+
+                <ReportProblem orderId={order.id} />
 
                 {/* Live Stepper Timeline */}
                 <div className="pt-4 border-t border-stone-100">

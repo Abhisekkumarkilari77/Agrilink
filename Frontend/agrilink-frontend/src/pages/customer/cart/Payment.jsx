@@ -35,16 +35,19 @@ const Payment = () => {
         total: details.total
       });
 
-      // 2. Initiate Payment record for COD (safely recorded)
-      try {
-        await paymentService.initiatePayment({
-          orderId: order?.id || `ord-${Date.now()}`,
-          amount: details.total,
-          method: 'COD',
-          transactionId: `COD-${order?.id || Date.now()}`
-        });
-      } catch (payErr) {
-        console.warn('Payment record log skipped for COD:', payErr);
+      // 2. Record the cash payment due on each order (one per farm)
+      for (const orderId of order.orderIds) {
+        try {
+          await paymentService.initiatePayment({
+            orderId,
+            amount: details.total,
+            method: 'COD',
+            transactionId: `COD-${orderId}`
+          });
+        } catch (payErr) {
+          // The order stands; cash is still collected at the door
+          console.warn('Payment record was not saved:', payErr);
+        }
       }
 
       // 3. Clear cart & redirect to order success
@@ -52,14 +55,13 @@ const Payment = () => {
       sessionStorage.removeItem('agrilink_checkout_details');
       sessionStorage.setItem('agrilink_last_order', JSON.stringify({
         ...order,
-        id: order?.id || `ORD-${Date.now()}`,
-        total: details.total,
+        total: order.grandTotal,
         slot: details.slot
       }));
       navigate('/customer/order-success');
     } catch (err) {
       console.error('Order creation error:', err);
-      setError(err.response?.data?.message || err.message || 'Payment confirmation failed. Please try again.');
+      setError(err.message || 'Payment confirmation failed. Please try again.');
       setLoading(false);
     }
   };

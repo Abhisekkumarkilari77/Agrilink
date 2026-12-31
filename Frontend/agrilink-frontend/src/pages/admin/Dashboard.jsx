@@ -138,7 +138,7 @@ const Dashboard = () => {
             </div>
             <div>
               <p className="text-[10px] font-bold text-stone-400 uppercase tracking-wider">Platform Commission</p>
-              <p className="text-xl font-black text-primary mt-1">₹{data?.revenue.commission} <span className="text-xs font-bold text-stone-400">(15%)</span></p>
+              <p className="text-xl font-black text-primary mt-1">₹{data?.revenue.commission} <span className="text-xs font-bold text-stone-400">({data?.revenue.commissionRate ?? 15}%)</span></p>
             </div>
           </div>
         </div>

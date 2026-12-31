@@ -35,18 +35,19 @@ const Earnings = () => {
       return;
     }
 
-    if (amt > (data?.monthly || 0)) {
-      setError('Insufficient funds for withdrawal. Maximum limit is monthly balance.');
+    if (amt > (data?.available || 0)) {
+      setError(`You can withdraw up to ₹${data?.available || 0}.`);
       return;
     }
 
     try {
-      const res = await deliveryService.requestWithdrawal(amt, { bankAcc });
+      const res = await deliveryService.requestWithdrawal(amt, bankAcc);
       setMessage(res.message);
       setWithdrawAmt('');
       setBankAcc('');
+      fetchRevenue();
     } catch (err) {
-      setError('Withdrawal request failed.');
+      setError(err.message || 'Withdrawal request failed.');
     }
   };
 
@@ -57,6 +58,8 @@ const Earnings = () => {
       </div>
     );
   }
+
+  if (!data) return <p className="text-center text-sm text-gray-400 py-24">Earnings could not be loaded. Please refresh.</p>;
 
   return (
     <div className="space-y-8">
@@ -84,6 +87,7 @@ const Earnings = () => {
         {/* Withdraw Panel */}
         <div className="bg-white rounded-3xl p-6 border border-gray-150 shadow-sm space-y-4">
           <h3 className="text-lg font-bold text-gray-800 border-b pb-4">Request Withdrawal</h3>
+          <p className="text-xs font-bold text-gray-500">Available to withdraw: <span className="text-green-600">₹{data.available}</span></p>
           {message && <div className="p-3 bg-green-50 text-green-700 text-xs rounded-xl text-center font-bold">{message}</div>}
           {error && <div className="p-3 bg-red-50 text-red-600 text-xs rounded-xl text-center font-bold">{error}</div>}
 
@@ -118,16 +122,23 @@ const Earnings = () => {
 
         {/* Transaction History */}
         <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-gray-150 shadow-sm space-y-4">
-          <h3 className="text-lg font-bold text-gray-800 border-b pb-4">Commission History</h3>
+          <h3 className="text-lg font-bold text-gray-800 border-b pb-4">Delivery Earnings History</h3>
           <div className="space-y-3">
-            {data?.transactions.map((tx, idx) => (
+            {(data.withdrawals || []).map(w => (
+              <div key={w.id} className="p-4 border border-amber-100 rounded-2xl flex justify-between items-center text-xs bg-amber-50/40">
+                <p className="font-bold text-gray-700">Withdrawal to {w.bankDetails}</p>
+                <span className="font-black text-gray-700">₹{w.amount} · {w.status}</span>
+              </div>
+            ))}
+            {(data.transactions || []).length === 0 && <p className="text-xs text-gray-400 py-6 text-center">No delivered orders yet.</p>}
+            {(data.transactions || []).map((tx, idx) => (
               <div key={idx} className="p-4 border rounded-2xl flex justify-between items-center text-xs bg-gray-50/20">
                 <div>
                   <p className="font-bold text-gray-800">Tx ID: {tx.id} (Order: {tx.orderId})</p>
-                  <p className="text-gray-400 mt-1">Processed on {tx.date}</p>
+                  <p className="text-gray-400 mt-1">Delivered on {tx.date}</p>
                 </div>
                 <div className="text-right space-y-1">
-                  <span className="font-black text-green-600 block">+ ₹{tx.commission}</span>
+                  <span className="font-black text-green-600 block">+ ₹{tx.amount}</span>
                   <span className="text-[9px] font-extrabold text-green-700 bg-green-50 px-2 py-0.5 rounded-full">{tx.status}</span>
                 </div>
               </div>

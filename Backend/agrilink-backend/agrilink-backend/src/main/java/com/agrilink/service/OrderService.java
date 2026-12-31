@@ -15,7 +15,7 @@ public interface OrderService {
     ApiResponse<List<OrderResponse>> getFarmerOrders(String farmerId);
     ApiResponse<List<OrderResponse>> getDeliveryPartnerOrders(String deliveryPartnerId);
     
-    ApiResponse<OrderResponse> updateOrderStatus(String orderId, OrderStatus status);
+    ApiResponse<OrderResponse> updateOrderStatus(String orderId, OrderStatus status, String reason);
     ApiResponse<OrderResponse> assignDeliveryPartner(String orderId, String deliveryPartnerId);
     
     ApiResponse<List<OrderResponse>> getAvailableOrdersForDelivery();

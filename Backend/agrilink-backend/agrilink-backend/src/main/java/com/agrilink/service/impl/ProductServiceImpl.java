@@ -1,5 +1,9 @@
 package com.agrilink.service.impl;
 
+import com.agrilink.service.Sales;
+import com.agrilink.exception.BadRequestException;
+import com.agrilink.enums.RoleType;
+import com.agrilink.repository.OrderRepository;
 import com.agrilink.security.Access;
 import com.agrilink.dto.product.ProductRequest;
 import com.agrilink.dto.product.ProductResponse;
@@ -27,6 +31,7 @@ public class ProductServiceImpl implements ProductService {
     private final UserRepository userRepository;
     private final FarmRepository farmRepository;
     private final ProductMapper productMapper;
+    private final OrderRepository orderRepository;
 
     @Override
     public ApiResponse<ProductResponse> createProduct(String farmerId, ProductRequest request) {
@@ -82,6 +87,10 @@ public class ProductServiceImpl implements ProductService {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         Access.requireOwner(product.getFarmerId());
+        if (Access.currentRole() == RoleType.FARMER && hasOpenOrder(product)) {
+            throw new BadRequestException("This product is part of an order that is still open. Finish or reject that order first.");
+        }
+
         productRepository.deleteById(productId);
         return ApiResponse.success("Product deleted successfully", null);
     }
@@ -96,6 +105,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public ApiResponse<List<ProductResponse>> getAllProducts() {
         List<ProductResponse> products = productRepository.findAll().stream()
+                .filter(product -> !"HIDDEN".equals(product.getStatus()))
                 .map(productMapper::toResponse)
                 .collect(Collectors.toList());
         return ApiResponse.success("Products fetched successfully", products);
@@ -103,7 +113,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public ApiResponse<List<ProductResponse>> getProductsByFarmer(String farmerId) {
-        List<ProductResponse> products = productRepository.findByFarmerIdAndNotSeeded(farmerId).stream()
+        List<ProductResponse> products = productRepository.findByFarmerId(farmerId).stream()
                 .map(productMapper::toResponse)
                 .collect(Collectors.toList());
         return ApiResponse.success("Farmer products fetched successfully", products);
@@ -112,6 +122,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public ApiResponse<List<ProductResponse>> searchProducts(String query) {
         List<ProductResponse> products = productRepository.searchProducts(query).stream()
+                .filter(product -> !"HIDDEN".equals(product.getStatus()))
                 .map(productMapper::toResponse)
                 .collect(Collectors.toList());
         return ApiResponse.success("Search results fetched successfully", products);
@@ -120,8 +131,16 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public ApiResponse<List<ProductResponse>> getProductsByCategory(String category) {
         List<ProductResponse> products = productRepository.findByCategory(category).stream()
+                .filter(product -> !"HIDDEN".equals(product.getStatus()))
                 .map(productMapper::toResponse)
                 .collect(Collectors.toList());
         return ApiResponse.success("Category products fetched successfully", products);
+    }
+
+    private boolean hasOpenOrder(Product product) {
+        return orderRepository.findByFarmerId(product.getFarmerId()).stream()
+                .filter(order -> !Sales.isDelivered(order) && !Sales.isCancelled(order))
+                .anyMatch(order -> order.getItems() != null && order.getItems().stream()
+                        .anyMatch(item -> product.getId().equals(item.getProductId())));
     }
 }

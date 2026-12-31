@@ -1,5 +1,6 @@
 package com.agrilink.controller.upload;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import com.agrilink.service.ImageUploadService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ public class UploadController {
 
     private final ImageUploadService imageUploadService;
 
+    @PreAuthorize("hasAnyRole('FARMER', 'ADMIN', 'SUPER_ADMIN')")
     @PostMapping("/product-image")
     public ResponseEntity<Map<String, String>> uploadProductImage(@RequestParam("file") MultipartFile file) {
         String imageUrl = imageUploadService.uploadProductImage(file);

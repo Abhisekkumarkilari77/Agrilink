@@ -29,7 +29,7 @@ const Users = () => {
         alert('Account suspended.');
         fetchUsers();
       } catch (err) {
-        alert('Failed to suspend account.');
+        alert(err.message || 'Failed to suspend account.');
       }
     }
   };
@@ -40,7 +40,7 @@ const Users = () => {
       alert('Account activated.');
       fetchUsers();
     } catch (err) {
-      alert('Failed to activate account.');
+      alert(err.message || 'Failed to activate account.');
     }
   };
 
@@ -51,7 +51,7 @@ const Users = () => {
         alert('Account deleted.');
         fetchUsers();
       } catch (err) {
-        alert('Failed to delete account.');
+        alert(err.message || 'Failed to delete account.');
       }
     }
   };
@@ -65,7 +65,7 @@ const Users = () => {
   }
 
   const filtered = users.filter((u) => {
-    const matchesSearch = u.name.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch = `${u.name || ''} ${u.email || ''}`.toLowerCase().includes(search.toLowerCase());
     const matchesRole = roleFilter === 'ALL' || u.role === roleFilter;
     return matchesSearch && matchesRole;
   });
@@ -93,6 +93,7 @@ const Users = () => {
             <option value="FARMER">Farmers</option>
             <option value="DELIVERY">Delivery Partners</option>
             <option value="ADMIN">Admins</option>
+            <option value="SUPER_ADMIN">Super Admins</option>
           </select>
         </div>
       </div>
@@ -122,7 +123,7 @@ const Users = () => {
                   </span>
                 </td>
                 <td className="px-6 py-4 text-right space-x-2">
-                  {u.status === 'SUSPENDED' ? (
+                  {u.status === 'SUSPENDED' || u.status === 'REJECTED' ? (
                     <button onClick={() => handleUnblock(u.id)} className="px-2.5 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-bold">Unblock</button>
                   ) : (
                     <button onClick={() => handleBlock(u.id)} className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg font-bold border border-red-200">Suspend</button>

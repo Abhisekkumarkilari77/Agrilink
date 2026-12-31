@@ -66,8 +66,9 @@ public class OrderController {
     }
 
     @PutMapping("/{orderId}/status")
-    public ResponseEntity<ApiResponse<OrderResponse>> updateOrderStatus(@PathVariable String orderId, @RequestParam OrderStatus status) {
-        return ResponseEntity.ok(orderService.updateOrderStatus(orderId, status));
+    public ResponseEntity<ApiResponse<OrderResponse>> updateOrderStatus(@PathVariable String orderId, @RequestParam OrderStatus status,
+            @RequestParam(required = false) String reason) {
+        return ResponseEntity.ok(orderService.updateOrderStatus(orderId, status, reason));
     }
 
     @PutMapping("/{orderId}/assign/{deliveryPartnerId}")

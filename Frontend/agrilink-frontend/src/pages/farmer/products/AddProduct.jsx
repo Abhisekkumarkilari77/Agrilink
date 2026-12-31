@@ -14,6 +14,7 @@ const AddProduct = () => {
     price: '',
     quantity: '',
     image: '',
+    organic: false,
   });
 
   const [selectedFile, setSelectedFile] = useState(null);
@@ -99,7 +100,7 @@ const AddProduct = () => {
       alert('Product listed successfully!');
       navigate('/farmer/products');
     } catch (err) {
-      setError('Failed to list product or upload image.');
+      setError(err.message || 'Failed to list product or upload image.');
     } finally {
       setLoading(false);
     }
@@ -126,11 +127,21 @@ const AddProduct = () => {
             value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}
             className="w-full px-4 py-3 border rounded-xl text-gray-500"
           >
-            {['Vegetables', 'Fruits', 'Dairy', 'Grains', 'Flowers', 'Spices'].map(cat => (
+            {['Vegetables', 'Fruits', 'Dairy', 'Grains', 'Pulses', 'Flowers', 'Spices'].map(cat => (
               <option key={cat} value={cat}>{cat}</option>
             ))}
           </select>
         </div>
+
+        <label className="flex items-center gap-3 text-sm font-semibold text-gray-600">
+          <input
+            type="checkbox"
+            checked={!!form.organic}
+            onChange={e => setForm({ ...form, organic: e.target.checked })}
+            className="w-4 h-4 accent-green-600"
+          />
+          This crop is grown organically
+        </label>
 
         <div>
           <label className="block text-xs font-bold text-gray-500 mb-2 uppercase">Description</label>

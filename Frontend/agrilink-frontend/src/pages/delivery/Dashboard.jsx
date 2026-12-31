@@ -82,7 +82,8 @@ const Dashboard = () => {
       setEarnings(earn);
 
       // Filter & Categorize
-      setNewRequests((available || []).filter(o => o.status === 'FARMER_ACCEPTED' && !o.deliveryPartnerId));
+      // The server only returns jobs that are open to this partner or auto-assigned to them
+      setNewRequests(available || []);
       
       setAcceptedDeliveries((mine || []).filter(o => o.status === 'DELIVERY_ACCEPTED' || o.status === 'ACCEPTED'));
       setPickups((mine || []).filter(o => o.status === 'PICKED_UP'));
@@ -108,7 +109,7 @@ const Dashboard = () => {
         setActiveTab('accepted');
       }, 1000);
     } catch (err) {
-      showError(orderId, 'Failed to accept delivery.');
+      showError(orderId, err.message || 'Failed to accept delivery.');
     }
   };
 
@@ -117,12 +118,12 @@ const Dashboard = () => {
     if (!reason) return;
     try {
       await deliveryService.rejectDelivery(orderId, reason);
-      showMessage(orderId, 'Reassigned successfully.');
+      showMessage(orderId, 'Job returned to other partners.');
       setTimeout(() => {
         loadData();
       }, 1000);
     } catch (err) {
-      showError(orderId, 'Failed to reject assignment.');
+      showError(orderId, err.message || 'Failed to reject assignment.');
     }
   };
 
@@ -160,7 +161,7 @@ const Dashboard = () => {
         setActiveTab('out_for_delivery');
       }, 1000);
     } catch (err) {
-      showError(orderId, 'Failed to start transit.');
+      showError(orderId, err.message || 'Failed to start transit.');
     }
   };
 
@@ -172,7 +173,7 @@ const Dashboard = () => {
         loadData();
       }, 1000);
     } catch (err) {
-      showError(orderId, 'Failed to update stage.');
+      showError(orderId, err.message || 'Failed to update stage.');
     }
   };
 
@@ -187,7 +188,7 @@ const Dashboard = () => {
         setActiveTab('completed');
       }, 1200);
     } catch (err) {
-      showError(orderId, 'Failed to complete delivery.');
+      showError(orderId, err.message || 'Failed to complete delivery.');
     }
   };
 
@@ -332,7 +333,7 @@ const Dashboard = () => {
                       </div>
                       <div>
                         <span className="block text-stone-400">Earnings</span>
-                        <span className="text-sm font-black text-emerald-600">₹40</span>
+                        <span className="text-sm font-black text-emerald-600">₹{o.deliveryFee}</span>
                       </div>
                       <div>
                         <span className="block text-stone-400">Method</span>

@@ -1,5 +1,7 @@
 package com.agrilink.entity.customer;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,7 +12,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 @Data
 @Builder
-@NoArgsConstructor
+// Read through setters, so a request may leave out "isDefault".
+@NoArgsConstructor(onConstructor_ = @JsonCreator)
 @AllArgsConstructor
 @Document(collection = "addresses")
 public class Address {
@@ -27,5 +30,6 @@ public class Address {
     private String city;
     private String state;
     private String pincode;
+    @JsonProperty("isDefault")
     private boolean isDefault;
 }

@@ -108,9 +108,10 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
 
-        // 6. Seed 50 Default Products (Always refresh/re-seed to guarantee correct image mappings and no stale products)
-        productRepository.deleteAll();
-        seedDefaultProducts(Arrays.asList(farmer1, farmer2, farmer3, farmer4, farmer5));
+        // Seed the demo catalogue once; never wipe what farmers have listed
+        if (productRepository.count() == 0) {
+            seedDefaultProducts(Arrays.asList(farmer1, farmer2, farmer3, farmer4, farmer5));
+        }
     }
 
     private void seedDefaultProducts(List<User> farmers) {

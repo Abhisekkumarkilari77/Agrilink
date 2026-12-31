@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../../context/CartContext';
 import customerService from '../../../services/customerService';
+import { usePricing } from '../../../utils/pricing';
 
 const Checkout = () => {
   const { cart, getCartTotal } = useCart();
@@ -56,14 +57,12 @@ const Checkout = () => {
       setShowInlineAddr(false);
       setNewAddr({ name: 'Home', houseNo: '', street: '', city: '', state: '', pincode: '' });
     } catch (err) {
-      alert('Failed to add address');
+      alert(err.message || 'Failed to add address');
     }
   };
 
   const subtotal = getCartTotal();
-  const delivery = subtotal > 300 ? 0 : 40;
-  const discount = subtotal > 150 ? 20 : 0;
-  const total = subtotal + delivery - discount;
+  const { delivery, discount, total } = usePricing(subtotal);
 
   const handlePlaceOrder = () => {
     if (!selectedAddress && addresses.length === 0) {

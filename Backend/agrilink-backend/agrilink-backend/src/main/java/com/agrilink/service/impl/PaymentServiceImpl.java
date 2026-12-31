@@ -45,7 +45,7 @@ public class PaymentServiceImpl implements PaymentService {
             try {
                 com.razorpay.RazorpayClient client = new com.razorpay.RazorpayClient(keyId, keySecret);
                 org.json.JSONObject orderRequest = new org.json.JSONObject();
-                orderRequest.put("amount", (int) (request.getAmount() * 100)); // amount in paise
+                orderRequest.put("amount", (int) Math.round(order.getTotal() * 100)); // amount in paise
                 orderRequest.put("currency", "INR");
                 orderRequest.put("receipt", order.getId());
                 
@@ -63,7 +63,7 @@ public class PaymentServiceImpl implements PaymentService {
         Payment payment = Payment.builder()
                 .orderId(order.getId())
                 .userId(order.getUserId())
-                .amount(request.getAmount())
+                .amount(order.getTotal())
                 .method(request.getMethod())
                 .status(PaymentStatus.PENDING)
                 .transactionId(transactionId)

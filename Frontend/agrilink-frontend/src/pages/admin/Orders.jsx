@@ -28,7 +28,7 @@ const Orders = () => {
         setMessage('Order cancelled successfully.');
         fetchOrders();
       } catch (err) {
-        alert('Failed to cancel order.');
+        alert(err.message || 'Failed to cancel order.');
       }
     }
   };
@@ -37,8 +37,9 @@ const Orders = () => {
     try {
       const res = await adminService.refundOrder(id);
       setMessage(res.message);
+      fetchOrders();
     } catch (err) {
-      alert('Failed to process refund.');
+      alert(err.message || 'Failed to process refund.');
     }
   };
 
@@ -85,7 +86,7 @@ const Orders = () => {
                       Cancel
                     </button>
                   )}
-                  {o.status === 'CANCELLED' && (
+                  {o.status === 'CANCELLED' && o.paymentStatus !== 'REFUNDED' && (
                     <button onClick={() => handleRefund(o.id)} className="px-2.5 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-bold">
                       Process Refund
                     </button>

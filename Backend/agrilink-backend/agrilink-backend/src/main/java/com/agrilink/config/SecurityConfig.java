@@ -43,6 +43,8 @@ public class SecurityConfig {
                 .requestMatchers("/products/**").permitAll()
                 .requestMatchers("/products/search/**").permitAll()
                 .requestMatchers("/customer/farmers/**").permitAll()
+                .requestMatchers("/settings/public").permitAll()
+                .requestMatchers(HttpMethod.GET, "/uploads/files/**").permitAll()
                 .requestMatchers("/customer/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/products/**").permitAll()
                 // Swagger

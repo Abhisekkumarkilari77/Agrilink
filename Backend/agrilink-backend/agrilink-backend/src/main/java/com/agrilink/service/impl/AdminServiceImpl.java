@@ -1,5 +1,8 @@
 package com.agrilink.service.impl;
 
+import com.agrilink.exception.BadRequestException;
+import com.agrilink.service.SettingsService;
+import com.agrilink.service.Sales;
 import com.agrilink.security.Access;
 import com.agrilink.entity.auth.User;
 import com.agrilink.enums.AccountStatus;
@@ -22,6 +25,41 @@ public class AdminServiceImpl implements AdminService {
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
     private final OrderRepository orderRepository;
+    private final SettingsService settingsService;
+
+    @Override
+    public ApiResponse<List<User>> getAllUsers() {
+        return ApiResponse.success("Users fetched successfully", userRepository.findAll());
+    }
+
+    @Override
+    public ApiResponse<User> suspendUser(String userId) {
+        User user = otherAccount(userId);
+        user.setStatus(AccountStatus.SUSPENDED);
+        return ApiResponse.success("User suspended", userRepository.save(user));
+    }
+
+    @Override
+    public ApiResponse<Void> deleteUser(String userId) {
+        User user = otherAccount(userId);
+        if (user.getRole() == RoleType.FARMER) {
+            // their listings go with them; past orders stay for the records
+            productRepository.deleteAll(productRepository.findByFarmerId(userId));
+        }
+        userRepository.delete(user);
+        return ApiResponse.success("User deleted", null);
+    }
+
+    /** An account the current admin is allowed to lock out or remove. */
+    private User otherAccount(String userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (userId.equals(Access.currentId())) {
+            throw new BadRequestException("You cannot do this to your own account.");
+        }
+        requireMayChange(user);
+        return user;
+    }
 
     @Override
     public ApiResponse<List<User>> getPendingFarmers() {
@@ -93,15 +131,7 @@ public class AdminServiceImpl implements AdminService {
                           || o.getStatus() == com.agrilink.enums.OrderStatus.REJECTED)
                 .count();
 
-        double completedTotal = allOrders.stream()
-                .filter(o -> o.getStatus() == com.agrilink.enums.OrderStatus.DELIVERED)
-                .mapToDouble(com.agrilink.entity.order.Order::getTotal)
-                .sum();
-
-        double todayRev = completedTotal > 0 ? completedTotal : 2850.0;
-        double weeklyRev = todayRev * 5;
-        double monthlyRev = weeklyRev * 4.2;
-        double commission = todayRev * 0.15;
+        double rate = settingsService.current().getCommission();
 
         java.util.Map<String, Object> users = new java.util.HashMap<>();
         users.put("farmers", farmers);
@@ -113,16 +143,19 @@ public class AdminServiceImpl implements AdminService {
 
         java.util.Map<String, Object> marketplace = new java.util.HashMap<>();
         marketplace.put("productsListed", productsListed);
-        marketplace.put("ordersToday", allOrders.size());
+        marketplace.put("ordersToday", allOrders.stream()
+                .filter(o -> o.getCreatedAt() != null && !o.getCreatedAt().isBefore(Sales.startOfToday()))
+                .count());
         marketplace.put("activeDeliveries", activeDeliveries);
         marketplace.put("completedOrders", completedOrders);
         marketplace.put("cancelledOrders", cancelledOrders);
 
         java.util.Map<String, Object> revenue = new java.util.HashMap<>();
-        revenue.put("today", todayRev);
-        revenue.put("weekly", weeklyRev);
-        revenue.put("monthly", monthlyRev);
-        revenue.put("commission", commission);
+        revenue.put("today", Sales.since(allOrders, Sales.startOfToday(), com.agrilink.entity.order.Order::getTotal));
+        revenue.put("weekly", Sales.since(allOrders, Sales.daysAgo(7), com.agrilink.entity.order.Order::getTotal));
+        revenue.put("monthly", Sales.since(allOrders, Sales.daysAgo(30), com.agrilink.entity.order.Order::getTotal));
+        revenue.put("commission", Sales.since(allOrders, Sales.daysAgo(30), o -> Sales.goodsValue(o) * rate / 100));
+        revenue.put("commissionRate", rate);
 
         java.util.List<String> notifications = new java.util.ArrayList<>();
         if (pendingFarmers > 0) {

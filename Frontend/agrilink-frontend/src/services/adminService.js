@@ -1,5 +1,7 @@
 import axiosInstance, { MOCK_MODE } from '../api/axiosConfig';
 
+const unwrap = (response) => response.data.data ?? response.data;
+
 // Mock Complaints
 const getMockComplaints = () => {
   let complaints = localStorage.getItem('agrilink_mock_complaints');
@@ -60,11 +62,7 @@ export const adminService = {
       await new Promise(resolve => setTimeout(resolve, 500));
       return JSON.parse(localStorage.getItem('agrilink_mock_users') || '[]');
     }
-    const farmersRes = await axiosInstance.get('/admin/pending-farmers');
-    const deliveryRes = await axiosInstance.get('/admin/pending-delivery-partners');
-    const farmers = farmersRes.data.data || farmersRes.data || [];
-    const delivery = deliveryRes.data.data || deliveryRes.data || [];
-    return [...farmers, ...delivery];
+    return unwrap(await axiosInstance.get('/admin/users'));
   },
 
   blockUser: async (id) => {
@@ -79,8 +77,7 @@ export const adminService = {
       }
       throw new Error('User not found');
     }
-    const response = await axiosInstance.put(`/admin/users/${id}/reject`);
-    return response.data.data || response.data;
+    return unwrap(await axiosInstance.put(`/admin/users/${id}/suspend`));
   },
 
   unblockUser: async (id) => {
@@ -142,8 +139,7 @@ export const adminService = {
       localStorage.setItem('agrilink_mock_users', JSON.stringify(filtered));
       return { message: 'User account deleted' };
     }
-    const response = await axiosInstance.put(`/admin/users/${id}/reject`);
-    return response.data.data || response.data;
+    return unwrap(await axiosInstance.delete(`/admin/users/${id}`));
   },
 
   getProducts: async () => {
@@ -151,23 +147,22 @@ export const adminService = {
       await new Promise(resolve => setTimeout(resolve, 400));
       return JSON.parse(localStorage.getItem('agrilink_farmer_products') || '[]');
     }
-    const response = await axiosInstance.get('/products');
-    return response.data.data || response.data;
+    return unwrap(await axiosInstance.get('/admin/products'));
   },
 
-  hideProduct: async (id) => {
+  hideProduct: async (id, hidden) => {
     if (MOCK_MODE) {
       await new Promise(resolve => setTimeout(resolve, 400));
       const prods = JSON.parse(localStorage.getItem('agrilink_farmer_products') || '[]');
       const idx = prods.findIndex(p => p.id === id);
       if (idx !== -1) {
-        prods[idx].status = prods[idx].status === 'Hidden' ? 'Available' : 'Hidden';
+        prods[idx].status = hidden ? 'HIDDEN' : 'AVAILABLE';
         localStorage.setItem('agrilink_farmer_products', JSON.stringify(prods));
         return { message: 'Product visibility toggled' };
       }
       throw new Error('Product not found');
     }
-    return { message: 'Product hidden' };
+    return unwrap(await axiosInstance.put(`/admin/products/${id}/visibility?hidden=${hidden}`));
   },
 
   deleteProduct: async (id) => {
@@ -187,8 +182,7 @@ export const adminService = {
       await new Promise(resolve => setTimeout(resolve, 400));
       return JSON.parse(localStorage.getItem('agrilink_mock_orders') || '[]');
     }
-    const response = await axiosInstance.get('/delivery/available-orders');
-    return response.data.data || response.data;
+    return unwrap(await axiosInstance.get('/admin/orders'));
   },
 
   cancelOrder: async (id) => {
@@ -212,7 +206,7 @@ export const adminService = {
       await new Promise(resolve => setTimeout(resolve, 500));
       return { message: 'Refund initiated successfully. Funds will settle within 3-5 working days.' };
     }
-    return { message: 'Refund processed' };
+    return (await axiosInstance.post(`/admin/orders/${id}/refund`)).data;
   },
 
   getComplaints: async () => {
@@ -220,7 +214,7 @@ export const adminService = {
       await new Promise(resolve => setTimeout(resolve, 400));
       return getMockComplaints();
     }
-    return getMockComplaints();
+    return unwrap(await axiosInstance.get('/admin/complaints'));
   },
 
   resolveComplaint: async (id) => {
@@ -235,27 +229,41 @@ export const adminService = {
       }
       throw new Error('Complaint not found');
     }
-    return { message: 'Complaint resolved' };
+    return unwrap(await axiosInstance.put(`/admin/complaints/${id}/resolve`));
   },
 
-  getSettings: () => {
-    const settings = localStorage.getItem('agrilink_platform_settings');
-    if (!settings) {
-      const defaults = {
-        deliveryCharge: 40,
-        commission: 15,
-        gst: 5,
-        maxRadius: 15,
+  getWithdrawals: async () => {
+    if (MOCK_MODE) return [];
+    return unwrap(await axiosInstance.get('/admin/withdrawals'));
+  },
+
+  // action is 'pay' (money already sent by hand) or 'reject'
+  closeWithdrawal: async (id, action) => unwrap(await axiosInstance.put(`/admin/withdrawals/${id}/${action}`)),
+
+  getAnalytics: async () => {
+    if (MOCK_MODE) {
+      return {
+        monthly: [], categories: [], settlements: [], topCustomers: [], growth: [],
+        sales: { gross: 0, commission: 0, commissionRate: 15, completedOrders: 0, cancelledOrders: 0 }
       };
-      localStorage.setItem('agrilink_platform_settings', JSON.stringify(defaults));
-      return defaults;
     }
-    return JSON.parse(settings);
+    return unwrap(await axiosInstance.get('/admin/analytics'));
   },
 
-  updateSettings: (data) => {
-    localStorage.setItem('agrilink_platform_settings', JSON.stringify(data));
-    return data;
+  getSettings: async () => {
+    if (MOCK_MODE) {
+      return JSON.parse(localStorage.getItem('agrilink_platform_settings') || 'null')
+        || { deliveryCharge: 40, commission: 15, gst: 5, maxRadius: 15 };
+    }
+    return unwrap(await axiosInstance.get('/admin/settings'));
+  },
+
+  updateSettings: async (data) => {
+    if (MOCK_MODE) {
+      localStorage.setItem('agrilink_platform_settings', JSON.stringify(data));
+      return data;
+    }
+    return unwrap(await axiosInstance.put('/admin/settings', data));
   }
 };
 

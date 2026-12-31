@@ -1,16 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import adminService from '../../services/adminService';
 
 const Analytics = () => {
   const [hoveredBar, setHoveredBar] = useState(null);
 
-  const revenueData = [
-    { month: 'Feb', val: '1.2L', raw: 120000, height: '24%' },
-    { month: 'Mar', val: '1.8L', raw: 180000, height: '36%' },
-    { month: 'Apr', val: '2.5L', raw: 250000, height: '50%' },
-    { month: 'May', val: '3.1L', raw: 310000, height: '62%' },
-    { month: 'Jun', val: '4.0L', raw: 400000, height: '80%' },
-    { month: 'Jul', val: '4.8L', raw: 480000, height: '96%' }
-  ];
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    adminService.getAnalytics().then(setData).catch(err => setError(err.message));
+  }, []);
+
+  if (!data) {
+    return <p className="text-center text-sm text-stone-400 py-24">{error || 'Loading analytics...'}</p>;
+  }
+
+  const highest = Math.max(1, ...data.monthly.map(m => m.total));
+  const revenueData = data.monthly.map(m => ({ month: m.month, raw: m.total, height: `${(m.total / highest) * 96}%` }));
+  const colors = ['bg-emerald-500', 'bg-amber-500', 'bg-blue-500', 'bg-rose-500', 'bg-violet-500', 'bg-stone-500'];
+  const topFarmer = data.settlements[0];
+  const topCustomer = data.topCustomers[0];
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -59,54 +68,46 @@ const Analytics = () => {
             📊 Top Selling Crop Categories
           </h3>
           <div className="space-y-5 text-sm font-semibold text-stone-600">
-            {[
-              { label: 'Vegetables & Greens', percent: 45, color: 'bg-emerald-500' },
-              { label: 'Dairy & Poultry', percent: 30, color: 'bg-amber-500' },
-              { label: 'Fruits & Organic Juices', percent: 25, color: 'bg-blue-500' }
-            ].map((cat, idx) => (
-              <div key={idx} className="space-y-2 animate-fadeIn" style={{ animationDelay: `${0.2 + idx * 0.1}s` }}>
+            {data.categories.length === 0 && <p className="text-xs text-stone-400">No delivered orders yet.</p>}
+            {data.categories.map((cat, idx) => (
+              <div key={cat.category} className="space-y-2">
                 <div className="flex justify-between text-xs">
-                  <span>{cat.label}</span>
+                  <span>{cat.category}</span>
                   <span className="font-black text-stone-800">{cat.percent}%</span>
                 </div>
                 <div className="w-full bg-stone-100 h-2.5 rounded-full overflow-hidden">
-                  <div 
-                    className={`${cat.color} h-full rounded-full transition-all duration-1000 ease-out animate-fadeIn`}
-                    style={{ width: `${cat.percent}%` }}
-                  />
+                  <div className={`${colors[idx % colors.length]} h-full rounded-full`} style={{ width: `${cat.percent}%` }} />
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* User Growths */}
+        {/* Top partners */}
         <div className="bg-white rounded-3xl p-6 md:p-8 border border-stone-100 shadow-sm space-y-6 animate-fadeIn" style={{ animationDelay: '0.3s' }}>
           <h3 className="text-base font-bold text-stone-800 border-b border-stone-100 pb-3 flex items-center gap-2">
             🏆 Top Performing Partners
           </h3>
           <div className="space-y-4 text-xs text-stone-500 font-semibold">
-            <div className="flex justify-between items-center p-4 bg-stone-50 rounded-2xl border border-stone-100 hover:bg-white hover:shadow-md transition cursor-pointer card-hover">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-black text-lg">R</div>
+            {!topFarmer && !topCustomer && <p className="text-xs text-stone-400">No orders yet.</p>}
+            {topFarmer && (
+              <div className="flex justify-between items-center p-4 bg-stone-50 rounded-2xl border border-stone-100">
                 <div>
-                  <p className="font-bold text-stone-800 text-sm">Ramesh Patel</p>
-                  <p className="text-[10px] text-stone-400 mt-0.5">Green Valley Farms (Vegetables)</p>
+                  <p className="font-bold text-stone-800 text-sm">{topFarmer.name}</p>
+                  <p className="text-[10px] text-stone-400 mt-0.5">{topFarmer.farmName || 'Farmer'}</p>
                 </div>
+                <span className="text-xs font-black text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">₹{topFarmer.gross.toLocaleString('en-IN')} sales</span>
               </div>
-              <span className="text-xs font-black text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">₹34,250 Revenue</span>
-            </div>
-            
-            <div className="flex justify-between items-center p-4 bg-stone-50 rounded-2xl border border-stone-100 hover:bg-white hover:shadow-md transition cursor-pointer card-hover">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-black text-lg">A</div>
+            )}
+            {topCustomer && (
+              <div className="flex justify-between items-center p-4 bg-stone-50 rounded-2xl border border-stone-100">
                 <div>
-                  <p className="font-bold text-stone-800 text-sm">Abhisek Kundu</p>
-                  <p className="text-[10px] text-stone-400 mt-0.5">Customer (MG Road)</p>
+                  <p className="font-bold text-stone-800 text-sm">{topCustomer.name}</p>
+                  <p className="text-[10px] text-stone-400 mt-0.5">Customer</p>
                 </div>
+                <span className="text-xs font-black text-blue-600 bg-blue-50 px-3 py-1 rounded-full">{topCustomer.orders} orders placed</span>
               </div>
-              <span className="text-xs font-black text-blue-600 bg-blue-50 px-3 py-1 rounded-full">12 Orders Placed</span>
-            </div>
+            )}
           </div>
         </div>
       </div>

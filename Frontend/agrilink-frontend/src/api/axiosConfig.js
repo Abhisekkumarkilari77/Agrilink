@@ -30,6 +30,10 @@ axiosInstance.interceptors.request.use(
 axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
+    // Show the server's own explanation instead of "Request failed with status code 400"
+    if (error.response?.data?.message) {
+      error.message = error.response.data.message;
+    }
     if (error.response && error.response.status === 401) {
       // Clean up local auth on session expiry
       localStorage.removeItem('agrilink_token');

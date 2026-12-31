@@ -8,14 +8,23 @@ const FarmProfile = () => {
   const [hours, setHours] = useState('');
   const [contact, setContact] = useState('');
   const [message, setMessage] = useState('');
+  const [details, setDetails] = useState({});
 
   const loadProfile = async () => {
     try {
       const data = await farmerService.getFarmProfile();
       setProfile(data);
-      setDescription(data.farmDesc);
-      setHours(data.workingHours);
-      setContact(data.contact);
+      setDescription(data.farmDesc || '');
+      setHours(data.workingHours || '');
+      setContact(data.contact || '');
+      setDetails({
+        farmName: data.farmName || '',
+        farmType: data.farmType || '',
+        village: data.village || '',
+        district: data.district || '',
+        state: data.state || '',
+        pincode: data.pincode || ''
+      });
     } catch (err) {
       console.error(err);
     } finally {
@@ -32,6 +41,7 @@ const FarmProfile = () => {
     setMessage('');
     try {
       await farmerService.updateFarmProfile({
+        ...details,
         farmDesc: description,
         workingHours: hours,
         contact: contact
@@ -39,7 +49,7 @@ const FarmProfile = () => {
       setMessage('Farm details updated successfully.');
       loadProfile();
     } catch (err) {
-      alert('Failed to update details.');
+      alert(err.message || 'Failed to update details.');
     }
   };
 
@@ -60,14 +70,20 @@ const FarmProfile = () => {
 
         <form onSubmit={handleUpdate} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-400 uppercase mb-2">Farm Name</label>
-              <input type="text" value={profile?.farmName} readOnly className="w-full px-4 py-3 border border-gray-100 bg-gray-50 text-gray-400 text-sm rounded-xl cursor-not-allowed" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-400 uppercase mb-2">Farm Type</label>
-              <input type="text" value={profile?.farmType} readOnly className="w-full px-4 py-3 border border-gray-100 bg-gray-50 text-gray-400 text-sm rounded-xl cursor-not-allowed" />
-            </div>
+            {[
+              ['farmName', 'Farm Name'], ['farmType', 'Farm Type'], ['village', 'Village'],
+              ['district', 'District'], ['state', 'State'], ['pincode', 'Pincode']
+            ].map(([key, label]) => (
+              <div key={key}>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-2">{label}</label>
+                <input
+                  type="text"
+                  value={details[key] || ''}
+                  onChange={e => setDetails({ ...details, [key]: e.target.value })}
+                  className="w-full px-4 py-3 border rounded-xl text-sm"
+                />
+              </div>
+            ))}
           </div>
 
           <div>
@@ -118,7 +134,7 @@ const FarmProfile = () => {
         <div className="bg-white rounded-3xl p-6 border border-gray-150 shadow-sm space-y-4">
           <h3 className="text-sm font-bold text-gray-500 uppercase tracking-widest border-b pb-3">Certificates</h3>
           <div className="space-y-2">
-            {profile?.certificates.map((cert, idx) => (
+            {(profile?.certificates || []).map((cert, idx) => (
               <div key={idx} className="p-3 bg-green-50 border border-green-100 rounded-xl text-xs text-green-800 font-semibold">
                 ✓ {cert}
               </div>

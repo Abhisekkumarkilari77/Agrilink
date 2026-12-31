@@ -27,7 +27,7 @@ const Complaints = () => {
       setMessage('Dispute marked as RESOLVED.');
       fetchComplaints();
     } catch (err) {
-      alert('Failed to resolve complaint.');
+      alert(err.message || 'Failed to resolve complaint.');
     }
   };
 
@@ -58,7 +58,7 @@ const Complaints = () => {
                   </span>
                 </div>
                 <p className="text-gray-500 font-semibold">{c.detail}</p>
-                <p className="text-[10px] text-gray-400 font-bold">Related Order ID: {c.orderId}</p>
+                <p className="text-[10px] text-gray-400 font-bold">Related Order ID: {c.orderId || 'none'}</p>
               </div>
 
               <div>

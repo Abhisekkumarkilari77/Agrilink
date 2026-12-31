@@ -2,15 +2,14 @@ import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useCart } from '../../../context/CartContext';
 import ProductImage from '../../../components/common/ProductImage';
+import { usePricing } from '../../../utils/pricing';
 
 const Cart = () => {
   const { cart, updateQuantity, removeFromCart, getCartTotal, clearCart } = useCart();
   const navigate = useNavigate();
 
   const subtotal = getCartTotal();
-  const delivery = subtotal > 300 || subtotal === 0 ? 0 : 40;
-  const discount = subtotal > 150 ? 20 : 0;
-  const total = subtotal + delivery - discount;
+  const { delivery, discount, total } = usePricing(subtotal);
 
   if (cart.length === 0) {
     return (

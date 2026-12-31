@@ -50,6 +50,11 @@ export const getAccurateProductImage = (name = '', category = '', currentImage =
   const cleanName = (name || '').toLowerCase();
   const cleanCat = (category || '').toLowerCase();
 
+  // A photo the farmer uploaded always wins over the stock picture
+  if (currentImage && (currentImage.includes('/uploads/') || currentImage.includes('res.cloudinary.com') || currentImage.startsWith('data:'))) {
+    return currentImage;
+  }
+
   // If currentImage is a valid Unsplash URL or non-broken URL, check if current image matches name
   // If currentImage contains known bad/mismatched pexels IDs (like 2290293 for poppy flower or 10118334 for menu), override it!
   const isMismatched = currentImage.includes('2290293') || currentImage.includes('10118334') || currentImage.includes('10125828');

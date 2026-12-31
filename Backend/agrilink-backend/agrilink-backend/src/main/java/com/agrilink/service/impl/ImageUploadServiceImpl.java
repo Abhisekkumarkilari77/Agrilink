@@ -1,5 +1,7 @@
 package com.agrilink.service.impl;
 
+import java.util.Set;
+import com.agrilink.exception.BadRequestException;
 import com.agrilink.service.ImageUploadService;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
@@ -21,6 +23,8 @@ import java.util.UUID;
 @Service
 public class ImageUploadServiceImpl implements ImageUploadService {
 
+    private static final Set<String> IMAGE_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png", ".webp", ".gif");
+
     @Value("${cloudinary.cloud-name:}")
     private String cloudName;
 
@@ -36,7 +40,14 @@ public class ImageUploadServiceImpl implements ImageUploadService {
     @Override
     public String uploadProductImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("File cannot be empty");
+            throw new BadRequestException("Choose an image to upload.");
+        }
+        // Uploaded files are served publicly, so nothing but pictures may get in
+        String uploadedName = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
+        String contentType = file.getContentType();
+        if (IMAGE_EXTENSIONS.stream().noneMatch(uploadedName::endsWith)
+                || contentType == null || !contentType.startsWith("image/")) {
+            throw new BadRequestException("Upload a JPG, PNG, WEBP or GIF image.");
         }
 
         // Try Cloudinary if credentials are configured

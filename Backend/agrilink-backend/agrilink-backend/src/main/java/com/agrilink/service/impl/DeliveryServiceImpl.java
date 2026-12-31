@@ -52,6 +52,9 @@ public class DeliveryServiceImpl implements DeliveryService {
         if (!Access.currentId().equals(order.getDeliveryPartnerId())) {
             throw Access.denied();
         }
+        if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.DELIVERED) {
+            throw new BadRequestException("This order is already " + order.getStatus().name().toLowerCase() + ".");
+        }
     }
 
     @Override
@@ -62,7 +65,7 @@ public class DeliveryServiceImpl implements DeliveryService {
         if (order.getDeliveryPartnerId() != null && !order.getDeliveryPartnerId().equals(deliveryPartnerId)) {
             throw Access.denied();
         }
-        if (order.getStatus() != OrderStatus.FARMER_ACCEPTED) {
+        if (order.getStatus() != OrderStatus.FARMER_ACCEPTED && order.getStatus() != OrderStatus.PACKED) {
             throw new BadRequestException("This order is not available for delivery.");
         }
 

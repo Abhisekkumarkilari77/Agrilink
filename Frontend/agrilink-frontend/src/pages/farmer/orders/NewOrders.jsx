@@ -28,7 +28,7 @@ const NewOrders = () => {
       setMessage('Order accepted successfully.');
       fetchOrders();
     } catch (err) {
-      alert('Failed to accept order.');
+      alert(err.message || 'Failed to accept order.');
     }
   };
 
@@ -36,11 +36,11 @@ const NewOrders = () => {
     const reason = window.prompt('Enter rejection reason (e.g. Out of Stock, Damaged Product):');
     if (reason) {
       try {
-        await farmerService.updateOrderStatus(id, 'CANCELLED');
+        await farmerService.updateOrderStatus(id, 'CANCELLED', reason);
         setMessage('Order rejected.');
         fetchOrders();
       } catch (err) {
-        alert('Failed to reject order.');
+        alert(err.message || 'Failed to reject order.');
       }
     }
   };
@@ -51,7 +51,7 @@ const NewOrders = () => {
       setMessage('Order packed and ready for delivery partner pickup.');
       fetchOrders();
     } catch (err) {
-      alert('Failed to set packing status.');
+      alert(err.message || 'Failed to set packing status.');
     }
   };
 
@@ -64,8 +64,9 @@ const NewOrders = () => {
   }
 
   const incoming = orders.filter(o => o.status === 'PENDING' || o.status === 'ORDER_PLACED' || o.status === 'CONFIRMED');
-  const active = orders.filter(o => o.status === 'FARMER_ACCEPTED' || o.status === 'DELIVERY_ACCEPTED' || o.status === 'ACCEPTED' || o.status === 'PACKED' || o.status === 'PICKED_UP');
+  const active = orders.filter(o => o.status === 'FARMER_ACCEPTED' || o.status === 'DELIVERY_ACCEPTED' || o.status === 'ACCEPTED' || o.status === 'PACKED' || o.status === 'PICKED_UP' || o.status === 'IN_TRANSIT' || o.status === 'OUT_FOR_DELIVERY');
   const completed = orders.filter(o => o.status === 'DELIVERED' || o.status === 'CANCELLED');
+
 
   return (
     <div className="space-y-8">
@@ -123,7 +124,12 @@ const NewOrders = () => {
                   </span></p>
                 </div>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                  {(o.status === 'FARMER_ACCEPTED' || o.status === 'CONFIRMED') && (
+                  {o.status === 'FARMER_ACCEPTED' && (
+                    <button onClick={() => handlePack(o.id)} className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl font-bold transition">
+                      Mark as Packed
+                    </button>
+                  )}
+                  {(o.status === 'FARMER_ACCEPTED' || o.status === 'PACKED') && !o.deliveryPartnerId && (
                     <span className="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200">
                       Awaiting Delivery Driver Assignment
                     </span>
@@ -159,7 +165,8 @@ const NewOrders = () => {
               <div key={o.id} className="p-3 border rounded-xl flex justify-between items-center text-xs">
                 <div>
                   <span className="font-bold text-gray-800">Order ID: {o.id}</span>
-                  <p className="text-[10px] text-gray-400 mt-0.5">Total Paid: ₹{o.total}</p>
+                  <p className="text-[10px] text-gray-400 mt-0.5">Order total: ₹{o.total}</p>
+                  {o.cancelReason && <p className="text-[10px] text-red-500 mt-0.5">Reason: {o.cancelReason}</p>}
                 </div>
                 <span className={`text-[9px] font-extrabold px-2.5 py-0.5 rounded-full ${o.status === 'DELIVERED' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
                   {o.status}

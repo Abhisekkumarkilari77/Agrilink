@@ -21,6 +21,9 @@ import ResetPassword from '../pages/authentication/ResetPassword';
 import Unauthorized from '../pages/authentication/Unauthorized';
 import PendingVerification from '../pages/authentication/PendingVerification';
 
+import Privacy from '../pages/home/Privacy';
+import Terms from '../pages/home/Terms';
+
 // Customer Pages
 import CustomerDashboard from '../pages/customer/dashboard/Dashboard';
 import ProductList from '../pages/customer/products/ProductList';
@@ -77,6 +80,8 @@ const AppRoutes = () => {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/unauthorized" element={<Unauthorized />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
       </Route>
 
       {/* Verification Status Guarded Route */}

@@ -33,6 +33,13 @@ public class OrderResponse {
     private String farmerPhone;
     private String farmerAddress;
     private String deliveryPartnerId;
+    private String cancelReason;
+    /** Set when an order is placed: the whole cart may have become one order per farm. */
+    private Double grandTotal;
+    private List<String> orderIds;
+    private Double deliveryFee;
+    private String farmerLat;
+    private String farmerLng;
     private String pickupStatus;
     private String deliveryStatus;
     private String deliveryAssignmentStatus;

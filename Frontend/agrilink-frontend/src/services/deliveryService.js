@@ -29,13 +29,31 @@ const getMockDeliveryOrders = () => {
 };
 
 export const deliveryService = {
-  getOnlineStatus: () => {
-    return localStorage.getItem('agrilink_delivery_online') === 'true';
+  getOnlineStatus: async () => {
+    if (MOCK_MODE) return localStorage.getItem('agrilink_delivery_online') === 'true';
+    const response = await axiosInstance.get('/delivery/status');
+    return response.data.data.online;
   },
 
-  toggleOnline: (status) => {
-    localStorage.setItem('agrilink_delivery_online', status ? 'true' : 'false');
-    return status;
+  toggleOnline: async (status) => {
+    if (MOCK_MODE) {
+      localStorage.setItem('agrilink_delivery_online', status ? 'true' : 'false');
+      return status;
+    }
+    const response = await axiosInstance.put('/delivery/status', { online: status });
+    return response.data.data.online;
+  },
+
+  getOrder: async (id) => {
+    if (MOCK_MODE) return getMockDeliveryOrders().find(o => o.id === id);
+    const response = await axiosInstance.get(`/orders/${id}`);
+    return response.data.data || response.data;
+  },
+
+  reportEmergency: async (orderId, detail) => {
+    if (MOCK_MODE) return { message: 'Emergency reported (Mock).' };
+    const response = await axiosInstance.post('/complaints', { title: 'Delivery emergency', detail, orderId });
+    return response.data;
   },
 
   getAssignedOrders: async () => {
@@ -77,7 +95,7 @@ export const deliveryService = {
       }
       throw new Error('Order not found');
     }
-    const response = await axiosInstance.put(`/orders/${id}/status?status=REJECTED`);
+    const response = await axiosInstance.put(`/orders/${id}/status`, null, { params: { status: 'REJECTED', reason } });
     return response.data.data || response.data;
   },
 
@@ -153,12 +171,11 @@ export const deliveryService = {
         monthly: 3200,
         lifetime: lifetime,
         transactions: [
-          { id: 'dl-tx-301', orderId: 'ord-101', commission: 120, date: '2026-07-20', status: 'PAID' }
+          { id: 'dl-tx-301', orderId: 'ord-101', amount: 120, date: '2026-07-20', status: 'PAID' }
         ]
       };
     }
-    const user = JSON.parse(localStorage.getItem('agrilink_user') || '{}');
-    const response = await axiosInstance.get(`/payments/user/${user.id}`);
+    const response = await axiosInstance.get('/delivery/earnings');
     return response.data.data || response.data;
   },
 
@@ -167,7 +184,8 @@ export const deliveryService = {
       await new Promise(resolve => setTimeout(resolve, 800));
       return { message: 'Withdrawal payout processed successfully.' };
     }
-    return { message: 'Withdrawal requested successfully' };
+    const response = await axiosInstance.post('/delivery/withdrawals', { amount, bankDetails });
+    return response.data;
   }
 };
 

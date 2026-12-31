@@ -66,7 +66,7 @@ public class Product {
     private double discount = 0.0;
 
     @Builder.Default
-    private int reviewCount = 12;
+    private int reviewCount = 0;
 
     @Builder.Default
     private String deliveryTime = "2-4 hrs";

@@ -1,10 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../../context/ToastContext';
+import orderService from '../../../services/orderService';
+import { downloadInvoice } from '../../../utils/invoice';
 
 const OrderSuccess = () => {
   const navigate = useNavigate();
   const { addToast } = useToast();
+
+  const invoices = async () => {
+    try {
+      for (const id of order.orderIds) {
+        downloadInvoice(await orderService.getOrderById(id));
+      }
+    } catch (err) {
+      addToast(err.message || 'Could not download the invoice.', 'error');
+    }
+  };
   const [order, setOrder] = useState(null);
 
   useEffect(() => {
@@ -38,7 +50,7 @@ const OrderSuccess = () => {
 
         {order && (
           <div className="p-4 bg-stone-50 rounded-2xl space-y-2.5 text-xs text-left border border-stone-100 animate-fadeIn stagger-2">
-            <p className="flex justify-between items-center"><span className="text-stone-400 font-bold uppercase tracking-wider">Order ID</span> <span className="font-black text-stone-700">{order.id}</span></p>
+            <p className="flex justify-between items-center"><span className="text-stone-400 font-bold uppercase tracking-wider">Order ID</span> <span className="font-black text-stone-700 text-right">{order.orderIds?.join(', ') || order.id}</span></p>
             <p className="flex justify-between items-center"><span className="text-stone-400 font-bold uppercase tracking-wider">Grand Total</span> <span className="font-black text-stone-800 text-sm">₹{order.total}</span></p>
             <p className="flex justify-between items-center"><span className="text-stone-400 font-bold uppercase tracking-wider">Delivery Slot</span> <span className="font-bold text-stone-600">{order.slot}</span></p>
             <p className="flex justify-between items-center"><span className="text-stone-400 font-bold uppercase tracking-wider">Est. Delivery</span> <span className="font-black text-emerald-600">Tomorrow ({order.slot})</span></p>
@@ -54,10 +66,11 @@ const OrderSuccess = () => {
           </button>
           
           <button
-            onClick={() => addToast('Invoice download started.', 'info')}
+            onClick={invoices}
+            disabled={!order?.orderIds}
             className="w-full py-3 bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200 rounded-2xl font-bold text-sm transition btn-press"
           >
-            Download Invoice (PDF)
+            Download Invoice
           </button>
 
           <button

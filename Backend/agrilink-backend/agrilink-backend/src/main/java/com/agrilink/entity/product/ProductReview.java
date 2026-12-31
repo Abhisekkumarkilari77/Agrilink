@@ -1,5 +1,6 @@
 package com.agrilink.entity.product;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -23,6 +24,7 @@ public class ProductReview {
     @Indexed
     private String productId;
 
+    @JsonIgnore
     @Indexed
     private String userId;
 
