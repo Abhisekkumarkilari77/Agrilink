@@ -11,6 +11,7 @@ import com.agrilink.repository.OrderRepository;
 import com.agrilink.repository.PaymentRepository;
 import com.agrilink.response.ApiResponse;
 import com.agrilink.service.PaymentService;
+import com.agrilink.service.Pricing;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,8 @@ public class PaymentServiceImpl implements PaymentService {
         Order order = orderRepository.findById(request.getOrderId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
         Access.requireOwner(order.getUserId());
+
+        Pricing.requireCash(request.getMethod());
 
         String transactionId = request.getTransactionId();
         

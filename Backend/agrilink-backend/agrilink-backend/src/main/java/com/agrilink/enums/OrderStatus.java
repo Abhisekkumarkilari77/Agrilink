@@ -15,5 +15,10 @@ public enum OrderStatus {
     REJECTED,
     ORDER_PLACED,
     FARMER_ACCEPTED,
-    DELIVERY_ACCEPTED
+    DELIVERY_ACCEPTED;
+
+    /** A new order the farmer has not answered yet. */
+    public boolean awaitsFarmer() {
+        return this == ORDER_PLACED || this == PENDING || this == CONFIRMED;
+    }
 }

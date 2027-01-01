@@ -9,6 +9,9 @@ import com.agrilink.entity.delivery.DeliveryOTP;
 import com.agrilink.entity.delivery.DeliveryTracking;
 import com.agrilink.entity.order.Order;
 import com.agrilink.enums.OrderStatus;
+import com.agrilink.enums.PaymentStatus;
+import com.agrilink.repository.PaymentRepository;
+import com.agrilink.service.Pricing;
 import com.agrilink.exception.BadRequestException;
 import com.agrilink.exception.ResourceNotFoundException;
 import com.agrilink.mapper.OrderMapper;
@@ -45,6 +48,7 @@ public class DeliveryServiceImpl implements DeliveryService {
     private final UserRepository userRepository;
     private final EmailService emailService;
     private final SmsService smsService;
+    private final PaymentRepository paymentRepository;
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -274,6 +278,8 @@ public class DeliveryServiceImpl implements DeliveryService {
             throw new BadRequestException("Verify the farmer's pickup OTP first.");
         }
 
+        Pricing.requireCash(paymentMethod);
+
         Instant now = Instant.now();
         order.setStatus(OrderStatus.DELIVERED);
         order.setDeliveryStatus("DELIVERED");
@@ -282,9 +288,18 @@ public class DeliveryServiceImpl implements DeliveryService {
         order.setDeliveryCompletedAt(now);
         order.setPaymentStatus("PAID");
         order.setPaymentCollected(true);
-        order.setPaymentMethod(paymentMethod);
-        order.getTrackingSteps().add("Payment confirmed (" + paymentMethod + "). Order successfully delivered.");
+        order.setPaymentMethod("COD");
+        order.setAmountPaid(order.getTotal());
+        order.getTrackingSteps().add("Cash collected. Order successfully delivered.");
         orderRepository.save(order);
+
+        // The cash is in hand, so the customer's payment record is no longer pending
+        paymentRepository.findByUserId(order.getUserId()).stream()
+                .filter(payment -> orderId.equals(payment.getOrderId()))
+                .forEach(payment -> {
+                    payment.setStatus(PaymentStatus.SUCCESS);
+                    paymentRepository.save(payment);
+                });
 
         // Update Delivery Assignment
         DeliveryAssignment assignment = deliveryAssignmentRepository.findByOrderId(orderId).orElse(null);

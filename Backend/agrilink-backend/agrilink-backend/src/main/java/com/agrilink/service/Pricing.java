@@ -9,4 +9,11 @@ public final class Pricing {
 
     private Pricing() {
     }
+
+    /** The shop takes cash on delivery only. */
+    public static void requireCash(String method) {
+        if (method != null && !method.equalsIgnoreCase("COD")) {
+            throw new com.agrilink.exception.BadRequestException("Only cash on delivery is accepted.");
+        }
+    }
 }

@@ -114,6 +114,8 @@ public class OrderServiceImpl implements OrderService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
+        Pricing.requireCash(request.getPaymentMethod());
+
         Map<String, Integer> wanted = new LinkedHashMap<>();
         for (OrderItem item : request.getItems()) {
             if (item.getProductId() == null || item.getQuantity() <= 0) {
@@ -177,7 +179,7 @@ public class OrderServiceImpl implements OrderService {
                     .items(farm.getValue())
                     .address(request.getAddress())
                     .deliverySlot(request.getSlot())
-                    .paymentMethod(request.getPaymentMethod())
+                    .paymentMethod("COD")
                     .total(amount - off)
                     .deliveryFee(charge)
                     .stockReserved(true)
@@ -233,6 +235,14 @@ public class OrderServiceImpl implements OrderService {
 
         if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.DELIVERED) {
             throw new BadRequestException("This order is already " + order.getStatus().name().toLowerCase() + ".");
+        }
+        if (Access.currentRole() == RoleType.FARMER) {
+            if (status == OrderStatus.FARMER_ACCEPTED && !order.getStatus().awaitsFarmer()) {
+                throw new BadRequestException("This order can no longer be accepted. Refresh the page.");
+            }
+            if (status == OrderStatus.PACKED && order.getStatus() != OrderStatus.FARMER_ACCEPTED) {
+                throw new BadRequestException("Only an accepted order can be marked as packed.");
+            }
         }
         if (status == OrderStatus.CANCELLED) {
             if (!ON_THE_WAY.contains(order.getStatus())) {

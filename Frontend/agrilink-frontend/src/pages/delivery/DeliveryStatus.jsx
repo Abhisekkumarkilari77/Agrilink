@@ -7,7 +7,6 @@ const DeliveryStatus = () => {
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [paymentMethod, setPaymentMethod] = useState('COD');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
@@ -17,9 +16,6 @@ const DeliveryStatus = () => {
       const found = list.find(o => o.id === id);
       if (found) {
         setOrder(found);
-        if (found.paymentMethod) {
-          setPaymentMethod(found.paymentMethod);
-        }
       } else {
         setError('Order not found.');
       }
@@ -49,7 +45,7 @@ const DeliveryStatus = () => {
     setMessage('');
 
     try {
-      await deliveryService.confirmPayment(id, paymentMethod);
+      await deliveryService.confirmPayment(id, 'COD');
       setMessage('Payment Confirmed! Delivery Completed successfully.');
       setTimeout(() => {
         navigate('/delivery/dashboard');
@@ -149,7 +145,7 @@ const DeliveryStatus = () => {
         <p><span className="text-gray-400">Crops:</span> <span className="font-semibold text-gray-700">{itemsText}</span></p>
         <p><span className="text-gray-400">Quantity:</span> <span className="font-semibold text-gray-700">{quantityText}</span></p>
         <p><span className="text-gray-400">Total Amount:</span> <span className="font-semibold text-yellow-600">₹{order.total}</span></p>
-        <p><span className="text-gray-400">Prescribed Payment Mode:</span> <span className="font-semibold text-gray-700">{order.paymentMethod || 'Online'}</span></p>
+        <p><span className="text-gray-400">Payment:</span> <span className="font-semibold text-gray-700">Cash on Delivery</span></p>
       </div>
 
       {/* Control flows */}
@@ -174,23 +170,9 @@ const DeliveryStatus = () => {
 
         {order.status === 'OUT_FOR_DELIVERY' && (
           <form onSubmit={handleConfirmPayment} className="p-5 border border-dashed rounded-2xl bg-green-50/10 space-y-4">
-            <p className="text-xs font-bold text-gray-700 text-center">Verify Payment Collection</p>
-            <div className="space-y-2">
-              <label className="block text-[10px] text-gray-450 uppercase font-bold">Select Active Payment Method</label>
-              <select
-                value={paymentMethod}
-                onChange={e => setPaymentMethod(e.target.value)}
-                className="w-full px-3 py-2 border rounded-xl bg-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-green-500"
-              >
-                <option value="COD">Cash on Delivery (COD)</option>
-                <option value="UPI">UPI Payment</option>
-                <option value="CARD">Credit / Debit Card</option>
-                <option value="NET_BANKING">Net Banking</option>
-                <option value="WALLET">Wallet</option>
-              </select>
-            </div>
+            <p className="text-xs font-bold text-gray-700 text-center">Collect ₹{order.total} in cash from the customer</p>
             <button type="submit" className="w-full py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl text-xs transition shadow-md">
-              Confirm Payment Successful & Complete Delivery
+              Cash Received — Complete Delivery
             </button>
           </form>
         )}

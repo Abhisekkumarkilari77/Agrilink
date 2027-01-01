@@ -5,6 +5,7 @@ import com.agrilink.dto.order.OrderResponse;
 import com.agrilink.entity.delivery.DeliveryAssignment;
 import com.agrilink.entity.order.Order;
 import com.agrilink.enums.OrderStatus;
+import com.agrilink.exception.BadRequestException;
 import com.agrilink.exception.ResourceNotFoundException;
 import com.agrilink.mapper.OrderMapper;
 import com.agrilink.repository.DeliveryAssignmentRepository;
@@ -36,6 +37,9 @@ public class FarmerController {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
         Access.requireOwner(order.getFarmerId());
+        if (!order.getStatus().awaitsFarmer()) {
+            throw new BadRequestException("This order can no longer be accepted. Refresh the page.");
+        }
 
         // Check for online delivery partners
         List<DeliveryPartner> onlinePartners = deliveryPartnerRepository.findByIsOnlineTrue();

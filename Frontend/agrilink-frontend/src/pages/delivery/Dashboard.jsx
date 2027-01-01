@@ -58,7 +58,6 @@ const Dashboard = () => {
   // OTP inputs and messaging state map by orderId
   const [enteredOtps, setEnteredOtps] = useState({});
   const [otpSentStates, setOtpSentStates] = useState({});
-  const [paymentMethods, setPaymentMethods] = useState({});
   const [messages, setMessages] = useState({});
   const [errors, setErrors] = useState({});
 
@@ -179,7 +178,7 @@ const Dashboard = () => {
 
   const handleCompleteDelivery = async (e, orderId) => {
     e.preventDefault();
-    const method = paymentMethods[orderId] || 'COD';
+    const method = 'COD';
     try {
       await deliveryService.confirmPayment(orderId, method);
       showMessage(orderId, 'Delivery marked as completed successfully!');
@@ -447,24 +446,13 @@ const Dashboard = () => {
                           </button>
                         ) : (
                           <form onSubmit={(e) => handleCompleteDelivery(e, orderId)} className="p-3 border border-dashed rounded-2xl bg-emerald-50/15 space-y-2">
-                            <label className="block text-[10px] text-stone-500 font-bold">Collect Payment Method</label>
-                            <div className="flex gap-2">
-                              <select
-                                value={paymentMethods[orderId] || 'COD'}
-                                onChange={(e) => setPaymentMethods({ ...paymentMethods, [orderId]: e.target.value })}
-                                className="flex-1 text-xs font-bold px-2 py-1.5 border rounded-lg bg-white"
-                              >
-                                <option value="COD">Cash on Delivery (COD)</option>
-                                <option value="UPI">UPI / Scan QR</option>
-                                <option value="CARD">Card Payment</option>
-                              </select>
-                              <button
-                                type="submit"
-                                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-750 text-white text-xs font-bold rounded-lg transition"
-                              >
-                                Complete Delivery
-                              </button>
-                            </div>
+                            <p className="text-[11px] text-stone-600 font-bold">Collect ₹{o.total} in cash from the customer</p>
+                            <button
+                              type="submit"
+                              className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-750 text-white text-xs font-bold rounded-lg transition"
+                            >
+                              Cash Received — Complete Delivery
+                            </button>
                           </form>
                         )}
                       </div>
